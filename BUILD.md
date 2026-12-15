@@ -30,9 +30,13 @@ The first two milestones are 17 minutes 19 seconds apart. There was a 1 minute 5
 
 These are wall-clock estimates based on file and deployment timestamps. They include waiting between requests. They exclude the initial idea and discussion before the folder was created, post-deployment checks and later GitHub packaging. Individual working time was not tracked. GitHub commit dates reflect when the repository was packaged.
 
-## What was verified
+## What was verified for the first private deployment
 
 - The local app scaled all eight kits from one to eight diners. Browser tests covered search, filters, checkout, history, cancellations and kitchen updates. Layout checks ranged from 320 to 1440 pixels wide.
 - The hosted build was exercised locally with a simulated phone and a separate kitchen session. The phone showed the new delivery status and retained it after reload.
 - After publication, the hosting service reported success. The live database contained the orders table, and the site displayed the sign-in page. The signed-in flow on a physical phone remains a manual test.
 - The demo uses sample pricing and delivery areas. It does not collect money or dispatch a courier. Portions still need kitchen trials before commercial use.
+
+## Public demo update
+
+The [public demo](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) now supports guest checkout. Visitors can use the sample contact details and manage their own demo orders in the same browser. The original build time above ends at the first private deployment and excludes this later update.

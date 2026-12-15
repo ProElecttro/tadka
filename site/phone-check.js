@@ -2,9 +2,11 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch()
 try {
-  const phone = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
-  const kitchen = await browser.newPage()
-  const host='http://127.0.0.1:5186'
+  const session = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  const phone = await session.newPage()
+  const kitchen = await session.newPage()
+  const visitor = await browser.newPage()
+  const host=process.env.TADKA_TEST_ORIGIN || 'http://127.0.0.1:5186'
   const tap=(name,root=phone)=>root.getByRole('button',{name}).click({timeout:4500})
   const dialog=phone.getByRole('dialog')
   phone.setDefaultTimeout(8500)
@@ -21,6 +23,9 @@ try {
   await dialog.getByLabel('Flat, building and street').fill('Test street')
   await tap('Place demo order')
   await dialog.getByText('Your kit order is in!').waitFor()
+  await visitor.goto(host+'/kitchen')
+  await visitor.getByText('No active orders').waitFor({timeout:4500})
+  assert.equal(await visitor.getByText('Leave out — Salt').count(),0)
   assert.ok((await kitchen.goto(host+'/kitchen')).ok())
   await kitchen.getByText('Leave out — Salt').waitFor({timeout:4000})
   await kitchen.getByText('240 g').waitFor({timeout:4000})

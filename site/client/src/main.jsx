@@ -7,6 +7,7 @@ import {MapPin, ChevronDown, Search, Heart, ShoppingBag, Minus, Plus, Clock3, X,
 import {menu, byId, maxPeople, maxKits, kitFee, quote, getKit, quantities, areas, stages} from './menu'
 import './style.css'
 import Kitchen from './Kitchen'
+import {apiFetch} from './session'
 
 const groups = [
   ['All kits', LayoutGrid], ['Curries', CookingPot], ['Rice dishes', Soup], ['Street food', Store],
@@ -30,9 +31,7 @@ function useLocal(key, initial) {
 async function request(path, payload) {
   let response
   try {
-    response = await fetch('/api/' + path, payload ? {
-      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
-    } : {})
+    response = await apiFetch(path, payload)
   } catch { throw Error('Connection lost. Check your connection and try again.') }
   const data = await response.json()
   if (!response.ok) throw Error(data.error || 'Please try again.')
@@ -191,12 +190,12 @@ function Cart({cart, change, edit, checkout, close}) {
 function Checkout({cart, area, setArea, place, pending, error}) {
   const bill = quote(cart)
   return <>
-    <form className="pad scroll" id="checkout" onSubmit={event => {event.preventDefault(); place(Object.fromEntries(new FormData(event.target)))}}>
-      <div className="notice">Demo checkout. Use sample details. No payment or delivery will be made.</div>
+    <form className="pad scroll" id="checkout" autoComplete="off" onSubmit={event => {event.preventDefault(); place(Object.fromEntries(new FormData(event.target)))}}>
+      <div className="notice">Use the sample details below. No payment or delivery will be made.</div>
       <h3>Delivery details</h3>
-      <label>Full name<input name="name" placeholder="Your name" required minLength={2} maxLength={70} autoComplete="name"/></label>
-      <label>Mobile number<input name="phone" type="tel" inputMode="numeric" placeholder="10-digit mobile number" required pattern="[6-9][0-9]{9}" maxLength={10} title="Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9"/></label>
-      <label>Flat, building and street<input name="street" required placeholder="Flat 201, 12th Main Road" minLength={6} maxLength={180}/></label>
+      <label>Full name<input name="name" placeholder="Your name" required minLength={2} maxLength={70} defaultValue="Demo Cook"/></label>
+      <label>Mobile number<input name="phone" defaultValue="9000000000" type="tel" inputMode="numeric" placeholder="10-digit mobile number" required pattern="[6-9][0-9]{9}" maxLength={10} title="Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9"/></label>
+      <label>Flat, building and street<input name="street" defaultValue="Flat 201, Sample Apartments" required placeholder="Flat 201, 12th Main Road" minLength={6} maxLength={180}/></label>
       <label>Area in Bengaluru<select name="area" value={area} onChange={e => setArea(e.target.value)}>{Object.entries(areas).map(([name,pin]) => <option key={name} value={name}>{name} · {pin}</option>)}</select></label>
       <h3>Payment</h3>
       <div className="payment"><Banknote/>Cash on delivery <CircleCheck size={18}/></div>
@@ -220,8 +219,8 @@ function Help() {
 function Orders({orders, go, close, error, retry}) {
   if (error) return <Empty icon={ReceiptText} title="Couldn’t load orders" body={error} label="Try again" action={retry}/>
   if (!orders) return <p className="pad">Loading orders…</p>
-  if (!orders.length) return <Empty icon={ReceiptText} title="No orders yet" body="Your demo orders and cooking instructions will appear here when you sign in with this account." action={close}/>
-  return <div className="scroll pad"><p className="tiny">Demo orders for this account</p>
+  if (!orders.length) return <Empty icon={ReceiptText} title="No orders yet" body="Place a demo order to see your kits and cooking instructions here." action={close}/>
+  return <div className="scroll pad"><p className="tiny">Guest orders are available in the browser where you placed them.</p>
     {orders.map(order => <button className="order row" key={order.id} onClick={() => go(order)}>
       <img src={picture(order.kits[0].id)} alt=""/><span><b>{order.kits.map(k => k.name).join(', ')}</b><small>{order.status} · {money(order.total)}</small><small>{new Date(order.created).toLocaleString('en-IN')}</small></span>
       <ChevronRight size={18}/></button>)}</div>

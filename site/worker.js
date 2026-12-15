@@ -22,10 +22,19 @@ function checkout(input) {
   if (bill.total !== input.total) throw Error('Your total changed. Check your cart.')
   return {...bill,customer:{name:field('name',2,70),street:field('street',6,180),phone,area,pin:areas[area]}}
 }
+async function orderOwner(request) {
+  const account = request.headers.get('oai-authenticated-user-id')
+  if (account) return account
+  const guest = request.headers.get('x-tadka-guest')
+  if (!guest || !/^[a-f0-9]{64}$/.test(guest)) return null
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(guest))
+  return 'guest:' + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,'0')).join('')
+}
+
 async function handle(request,db,url) {
   // Both customer and kitchen views are limited to the current tester's orders.
-  const owner = request.headers.get('oai-authenticated-user-id')
-  if (!owner) return reply({error:'Sign in with ChatGPT and reload this page.'},401)
+  const owner = await orderOwner(request)
+  if (!owner) return reply({error:'Refresh the demo to start a new guest session.'},401)
   const path = url.pathname
   const list = async () => {
     const rows = await db.prepare('SELECT * FROM orders WHERE owner=? ORDER BY created DESC').bind(owner).all()

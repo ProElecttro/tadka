@@ -4,14 +4,15 @@ import worker from './dist/server/index.js'
 import {localDB} from './local-db.js'
 
 const DB=localDB()
-const api=async (path,payload,owner='tester')=>{
+const api=async (path,payload,owner='tester',guest)=>{
   const headers={'content-type':'application/json'}
   if (owner) headers['oai-authenticated-user-id']=owner
+  if (guest) headers['x-tadka-guest']=guest
   const req=new Request('https://localhost/api/'+path,{headers,method:payload?'POST':'GET',body:JSON.stringify(payload)})
   const response=await worker.fetch(req,{DB})
   return {code:response.status,data:await response.json()}
 }
-test('private order flow with packing, delivery, and per-account isolation',async()=>{
+test('signed-in order flow with packing, delivery, and per-account isolation',async()=>{
   assert.equal((await api('orders',undefined,null)).code,401)
   const input={request:'1'.repeat(32),customer:{name:'Test Order',phone:'9000000000',street:'Demo Apartments',area:'Indiranagar'},cart:[{id:'paneer',people:3,skip:['Salt']}],total:326}
   assert.equal((await api('orders',{...input,total:1})).code,400)
@@ -33,4 +34,22 @@ test('private order flow with packing, delivery, and per-account isolation',asyn
   }
   const other=(await api('orders',{...input,request:'2'.repeat(32)})).data
   assert.equal((await api('cancel',other)).data.find(o=>o.id===other.id).status,'Cancelled')
+})
+
+test('guests can order and manage only their own kits without a ChatGPT identity',async()=>{
+  const one='a'.repeat(64)
+  const two='b'.repeat(64)
+  const input={request:'3'.repeat(32),customer:{name:'Demo Cook',phone:'9000000000',street:'Demo Apartments',area:'Indiranagar'},cart:[{id:'paneer',people:3,skip:['Salt']}],total:326}
+  assert.equal((await api('orders',input,null,'short')).code,401)
+  const order=await api('orders',input,null,one)
+  assert.equal(order.code,201)
+  assert.equal((await api('orders',input,null,one)).data.id,order.data.id)
+  assert.equal((await api('kitchen',undefined,null,one)).data.length,1)
+  assert.deepEqual((await api('orders',undefined,null,two)).data,[])
+  assert.deepEqual((await api('kitchen',undefined,null,two)).data,[])
+  assert.equal((await api('kitchen',order.data,null,two)).code,409)
+  assert.equal((await api('cancel',order.data,null,two)).code,409)
+  assert.equal((await api('kitchen',order.data,'tester',one)).code,409)
+  assert.equal((await api('kitchen',order.data,null,one)).data[0].status,'Packing ingredients')
+  assert.equal((await api('orders',undefined,null,one)).data[0].status,'Packing ingredients')
 })

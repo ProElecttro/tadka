@@ -1,6 +1,7 @@
 import React, {useEffect, useState, useRef} from 'react'
 import {ArrowRight, RefreshCw, PackageCheck, LogOut, Printer} from 'lucide-react'
 import {stages} from './menu'
+import {apiFetch} from './session'
 
 const actions = ['Start packing','Mark out for delivery','Mark delivered']
 export default function Kitchen() {
@@ -14,11 +15,7 @@ export default function Kitchen() {
     const current = ++version.current
     if (order) busy(true)
     try {
-      const response = await fetch('/api/kitchen',{
-        headers: {'Content-Type':'application/json'},
-        method:order ? 'POST' : 'GET',
-        body:order ? JSON.stringify({id:order.id,status:order.status}) : undefined
-      })
+      const response = await apiFetch('kitchen',order && {id:order.id,status:order.status})
       const data = await response.json()
       if (current !== version.current) return
       if (!response.ok) {
@@ -53,7 +50,7 @@ export default function Kitchen() {
           <button aria-pressed={!history} onClick={() => past(false)}>Active</button>
           <button aria-pressed={history} onClick={() => past(true)}>Past orders</button>
         </div>
-        {!shown.length && <div className="empty"><PackageCheck/><h3>No {history ? 'past' : 'active'} orders</h3><p>Demo orders appear here automatically.</p></div>}
+        {!shown.length && <div className="empty"><PackageCheck/><h3>No {history ? 'past' : 'active'} orders</h3><p>Place a demo order in this browser to see it here.</p></div>}
         {shown.map(o => <button key={o.id} className="order row" aria-pressed={order?.id === o.id} onClick={() => select(o.id)}>
           <span><b>#{o.id} · ₹{o.total}</b><small>{o.customer.area} · {o.kits.length} {o.kits.length === 1 ? 'kit' : 'kits'}</small><small>{new Date(o.created).toLocaleString('en-IN')}</small></span>
           <small>{o.status}</small>

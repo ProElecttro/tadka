@@ -2,13 +2,13 @@
 
 Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai masala. Add a third diner and the kit updates to 240 g and 12 g. Each of the eight vegetarian kits scales from one to eight people. Leave out ingredients you have at home and the price and packing list update together.
 
-[Private demo](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) · [Phone preview](docs/phone.png) · [Original prompts](PROMPTS.md) · [Contributions and timeline](BUILD.md) · [Portion research](PORTIONS.md)
+[Try Tadka without signing in](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) · [Phone preview](docs/phone.png) · [Original prompts](PROMPTS.md) · [Contributions and timeline](BUILD.md) · [Portion research](PORTIONS.md)
 
 ![Tadka desktop menu with serving controls and four Indian dishes](docs/storefront.png)
 
 ## Who built it
 
-**[@ProElecttro](https://github.com/ProElecttro)** proposed the meal-kit service, defined the serving-size and masala requirements, suggested the first dishes and prioritised phone testing. **OpenAI Codex** researched portions, designed and implemented the storefront and kitchen dashboard, tested the ordering flow and deployed the private demo.
+**[@ProElecttro](https://github.com/ProElecttro)** proposed the meal-kit service, defined the serving-size and masala requirements, suggested the first dishes and prioritised phone testing. **OpenAI Codex** researched portions, designed and implemented the storefront and kitchen dashboard, tested the ordering flow and deployed the demo.
 
 **About 24 minutes elapsed** from creating the project folder to the first successful deployment, including about 4½ minutes preparing and publishing the hosted version. The [build notes](BUILD.md) explain the estimate.
 
@@ -17,7 +17,7 @@ Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai 
 | Version | Storefront and backend | Order access |
 | --- | --- | --- |
 | [Local app](client/) | React, Vite, Node.js and SQLite | Guest browser and a private kitchen link |
-| [Hosted app](site/) | React, Cloudflare Worker and D1 on ChatGPT Sites | Same signed-in ChatGPT account across devices |
+| [Hosted app](site/) | React, Cloudflare Worker and D1 on ChatGPT Sites | Guest checkout and kitchen in the same browser |
 
 Both versions simulate cash on delivery. Use sample checkout details. No payments, courier bookings or outbound messages are sent.
 
@@ -69,6 +69,12 @@ npm run test:browser
 
 Unit tests cover pack scaling, rejected inputs, bill calculations, privacy, duplicate submissions, cancellation, operator access and status transitions. Browser tests build the app, start a temporary server on port 5199 and exercise guest and kitchen flows with a disposable database. For screenshots at six viewport widths, start the site on port 5173 and run `node tests/layout.js`. Screenshots go to `/tmp/tadka*.png`.
 
-## Private phone deployment
+## Public phone demo
 
-Open [Tadka](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) and sign in with the same ChatGPT account on each device. Scan [the phone QR code](tadka-phone.png) for the storefront. Use the [kitchen view](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/kitchen) to advance your own orders from packing through delivery. This private deployment uses its own D1 database and does not require the local server. The hosted project lives in `site/`. Changes to the local version in `client/` are separate and do not automatically publish.
+Open [Tadka](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) or scan the QR code below. No ChatGPT login is required. Choose a kit, change the number of diners and place a demo order with the prefilled sample details. Please keep real phone numbers and home addresses out of the demo.
+
+[![Scan to open Tadka on your phone](tadka-phone.png)](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/)
+
+Open [the kitchen](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/kitchen) in another tab of the **same browser** to update your test order. Return to the order screen to see the new status. Each guest browser has its own order history. Clearing site storage removes access to that browser’s guest orders.
+
+The hosted project lives in [site/](site/) and uses its own D1 database. Changes to the local app in `client/` do not automatically publish.
