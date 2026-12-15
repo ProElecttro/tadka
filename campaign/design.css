@@ -1,0 +1,48 @@
+@font-face{font-family:Bric;src:url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2');font-weight:200 800;font-stretch:75% 100%}
+@font-face{font-family:DM;src:url('../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2');font-weight:100 1000}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:DM;background:#efebdf;color:#18100a}
+.ad{width:1080px;height:1350px;position:relative;isolation:isolate;overflow:hidden;background:var(--base);color:var(--ink);break-after:page}
+.photo{position:absolute;top:var(--y);width:100%;left:0;z-index:-2}
+header{display:flex;align-items:center;justify-content:space-between;position:absolute;left:57px;right:62px;top:38px}
+.logo{display:flex;align-items:center;font:800 69px/1 Bric;letter-spacing:-3px;gap:8px}
+.logo svg{height:68px;width:78px;transform:translateY(-5px);color:var(--mark)}
+.kind{font:760 24px DM;letter-spacing:3.7px;text-transform:uppercase;display:flex;align-items:center;gap:16px}
+.kind i{width:30px;height:30px;border:3px solid currentColor;border-radius:5px;display:grid;place-items:center;color:var(--ink)}
+.kind i:before{content:"";display:block;width:15px;height:15px;border-radius:100%;background:currentColor}
+.kadhai-paneer .kind i{color:#167737}
+main{position:absolute;top:152px;width:100%;height:367px;text-align:center}
+main div{width:100%;position:absolute;display:flex;align-items:center;justify-content:center;height:158px}
+main span{display:block;white-space:nowrap;font:800 150px/1 Bric;letter-spacing:-.018em;word-spacing:.018em;font-variation-settings:'opsz' 45,'wdth' 97}
+.two{top:143px;color:var(--accent)}
+main svg{position:absolute;color:var(--accent)}
+.kadhai-paneer .rays{width:69px;right:57px;top:151px;transform:rotate(2deg)}
+.kadhai-paneer .underline{width:385px;left:520px;top:285px;height:35px}
+.pav-bhaji .heart{width:95px;top:6px;right:135px;transform:rotate(12deg)}
+.pav-bhaji .spark{width:50px;top:78px;left:137px}
+.pav-bhaji .spark+.spark{width:25px;top:57px;left:121px}
+.pav-bhaji .two{transform:rotate(-4deg);top:136px}
+.pav-bhaji .one{transform:rotate(-4deg);top:-14px}
+.veg-biryani .one span{font-variation-settings:'opsz' 39,'wdth' 95}
+.veg-biryani .two{top:138px;transform:rotate(-4deg)}
+.veg-biryani .spark{width:53px;left:192px;top:170px}
+.veg-biryani .spark+.spark{width:27px;left:167px;top:220px}
+.veg-biryani .rays{width:79px;right:223px;top:125px;transform:rotate(9deg)}
+.veg-biryani .underline{width:450px;left:311px;top:280px;height:38px;transform:rotate(-4deg)}
+footer{background:var(--foot);color:var(--lower);position:absolute;bottom:0;width:100%;height:219px;display:flex;justify-content:space-between;align-items:center;padding:0 56px 0 61px}
+footer:before{content:"";position:absolute;bottom:calc(100% - 1px);left:0;width:100%;height:14px;background:radial-gradient(ellipse 18.6px 14px at center bottom,var(--foot) 98%,transparent 100%) 0 0 / 36px 14px repeat-x}
+.copy h2{font:800 57px/1.06 Bric;letter-spacing:-.025em;font-variation-settings:'opsz' 34}
+.copy p{font:525 36px/1.18 DM;letter-spacing:-.7px;margin-top:13px}
+.scan{color:inherit;display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;white-space:nowrap}
+.scan img{width:135px;height:135px;image-rendering:pixelated;border-radius:12px}
+.scan strong{font:800 23px DM;letter-spacing:-.5px}
+.story{height:1920px}
+.story .photo{top:calc(310px + var(--y));mask-image:linear-gradient(transparent,black 21%)}
+.story header{top:186px}
+.story main{top:376px}
+.story footer{height:455px;align-items:flex-start;padding-top:42px}
+.story .scan img{width:180px;height:180px}
+.story .scan strong{font-size:24px}
+.story .copy{padding-top:12px}
+@page{size:8in 10in;margin:0}
+@media print{.ad{zoom:.7111111}body{background:white}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

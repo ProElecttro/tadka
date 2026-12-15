@@ -6,6 +6,12 @@ Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai 
 
 ![Tadka desktop menu with serving controls and four Indian dishes](docs/storefront.png)
 
+## Campaign posters
+
+[![Three Tadka posters for Kadhai Paneer, Pav Bhaji and Veg Biryani](campaign/posters-preview.png)](campaign/)
+
+[Browse the posters and Stories](campaign/) · [Printable PDF](campaign/Tadka-posters.pdf) · [Download the full pack](https://github.com/ProElecttro/tadka/raw/refs/heads/main/campaign/Tadka-poster-pack.zip)
+
 ## Who built it
 
 **[@ProElecttro](https://github.com/ProElecttro)** proposed the meal-kit service, defined the serving-size and masala requirements, suggested the first dishes and prioritised phone testing. **OpenAI Codex** researched portions, designed and implemented the storefront and kitchen dashboard, tested the ordering flow and deployed the demo.
