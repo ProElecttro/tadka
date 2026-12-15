@@ -1,0 +1,74 @@
+# Tadka · Indian meal kits
+
+Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai masala. Add a third diner and the kit updates to 240 g and 12 g. Each of the eight vegetarian kits scales from one to eight people. Leave out ingredients you have at home and the price and packing list update together.
+
+[Private demo](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) · [Phone preview](docs/phone.png) · [Original prompts](PROMPTS.md) · [Contributions and timeline](BUILD.md) · [Portion research](PORTIONS.md)
+
+![Tadka desktop menu with serving controls and four Indian dishes](docs/storefront.png)
+
+## Who built it
+
+**[@ProElecttro](https://github.com/ProElecttro)** proposed the meal-kit service, defined the serving-size and masala requirements, suggested the first dishes and prioritised phone testing. **OpenAI Codex** researched portions, designed and implemented the storefront and kitchen dashboard, tested the ordering flow and deployed the private demo.
+
+**About 24 minutes elapsed** from creating the project folder to the first successful deployment, including about 4½ minutes preparing and publishing the hosted version. The [build notes](BUILD.md) explain the estimate.
+
+## What runs where
+
+| Version | Storefront and backend | Order access |
+| --- | --- | --- |
+| [Local app](client/) | React, Vite, Node.js and SQLite | Guest browser and a private kitchen link |
+| [Hosted app](site/) | React, Cloudflare Worker and D1 on ChatGPT Sites | Same signed-in ChatGPT account across devices |
+
+Both versions simulate cash on delivery. Use sample checkout details. No payments, courier bookings or outbound messages are sent.
+
+## Start locally
+
+Use Node.js 22.13+ with npm. From the `tadka` directory run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [Tadka](http://localhost:5173). To serve a production build locally, use `npm run build` and then `npm start` instead of the dev server. Both modes support `PORT` and `HOST` and default to port 5173 on loopback. Restart the server after changing shared menu data or backend code.
+
+For a physical phone on a trusted Wi-Fi network, build the app and use `HOST=0.0.0.0 PORT=5174 npm start`. Visit the computer’s LAN IP on port 5174. This exposes a local HTTP demo to other devices on that network. Use sample data only and keep the kitchen link on your computer.
+
+## Try an order
+
+1. Set the menu to two people. Open Kadhai Paneer and increase it to three. Paneer goes from 160 g to 240 g. All other ingredients, including 8 g to 12 g of kadhai masala, scale with it.
+2. Uncheck salt if it is already in the cupboard. The three-person kit falls from ₹300 to ₹297. The recipe still tells you to season the dish. An unchecked item is supplied at home.
+3. Add the kit to your cart. Other kits can use different serving sizes. Checkout accepts a sample name, a ten-digit Indian mobile number and a street in one of five demo Bengaluru areas. Choose **Place demo order**.
+4. The receipt icon opens order history for this browser. Open an order to see its status or cooking steps. Customers can cancel until packing starts.
+
+## Kitchen
+
+With the server running, run `npm run kitchen` in another terminal in this folder. Open the printed private link in a **new tab**. Generating a new link revokes the old one. Anyone with the current link can view the demo addresses and update orders. The website removes the key from the address bar and keeps it in tab session storage. If you set a custom port or database, use the same settings in both terminals.
+
+Select an order for its printable packing list. Each kit shows the exact items to pack, plus a separate list of exclusions. Use **Start packing**, **Mark out for delivery** and **Mark delivered**. Open customer tracking and the kitchen refresh every five seconds. Status changes happen only when an operator advances the order.
+
+The optional command line interface supports `npm run orders`, `npm run orders -- show ID` and `npm run orders -- advance ID`.
+
+## Menu and assumptions
+
+See [Portions and sources](PORTIONS.md) for all eight dishes with quantities for one, two and three people and links to recipes and restaurant menus. [Image notes](IMAGES.md) include the prompts and asset paths.
+
+- `client/src/menu.js` holds ingredient amounts, demo prices, preparation steps, allergens, delivery areas and shared price calculations. Each ingredient tuple contains a name, an amount per diner, rupees per diner and an optional unit that defaults to grams.
+- Prices are illustrative. The model adds ₹15 per kit for packing and ₹29 delivery per order below ₹499. The server recalculates prices, validates quantities and stores a snapshot of the packing list. Cooking instructions use the current menu.
+- `client/src/main.jsx` handles shopping, recipe views, guest checkout and tracking. `client/src/Kitchen.jsx` handles the operator queue. `server.js` exposes the same-origin JSON API. `store.js` owns SQLite and order transitions.
+- Carts, favourite kits, diner count and area stay in browser storage. A 30-day HTTP-only cookie identifies the guest. Clearing the cookie loses access to their history. Order addresses persist in the local unencrypted SQLite database at `data/orders.sqlite` or `TADKA_DB`. No real phone verification or personal account recovery is provided.
+- Before taking real orders, validate weights and allergens with the kitchen and suppliers, replace sample pricing and service areas, add staff and customer authentication, retention controls, production hosting with HTTPS, stock checks, delivery dispatch and payment reconciliation.
+
+## Verification
+
+```sh
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+Unit tests cover pack scaling, rejected inputs, bill calculations, privacy, duplicate submissions, cancellation, operator access and status transitions. Browser tests build the app, start a temporary server on port 5199 and exercise guest and kitchen flows with a disposable database. For screenshots at six viewport widths, start the site on port 5173 and run `node tests/layout.js`. Screenshots go to `/tmp/tadka*.png`.
+
+## Private phone deployment
+
+Open [Tadka](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) and sign in with the same ChatGPT account on each device. Scan [the phone QR code](tadka-phone.png) for the storefront. Use the [kitchen view](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/kitchen) to advance your own orders from packing through delivery. This private deployment uses its own D1 database and does not require the local server. The hosted project lives in `site/`. Changes to the local version in `client/` are separate and do not automatically publish.

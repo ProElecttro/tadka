@@ -1,0 +1,29 @@
+{
+  "name": "tadka-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "build": "node build.js",
+    "dev": "node preview.js",
+    "test": "node --test check.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.2.5",
+    "@fontsource-variable/dm-sans": "^5.2.5",
+    "lucide-react": "0.475.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2",
+    "vite": "6.4.6",
+    "drizzle-kit": "0.31.10",
+    "drizzle-orm": "0.45.2",
+    "esbuild": "0.25.12"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797355524992,
+      "tag": "0000_wet_princess_powerful",
+      "breakpoints": true
+    }
+  ]
+}
