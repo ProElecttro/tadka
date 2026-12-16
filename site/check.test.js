@@ -124,3 +124,43 @@ test('Razorpay test and live isolation, amount checks, signed callbacks, secret 
   assert.equal((await api('orders',input)).code,409)
   assert.equal((await admin('list',{mode:'live'})).data.count,0)
 })
+
+import {populate,samples} from './sample-orders.js'
+test('eight isolated customers, repeatable sample orders, test reporting and safe state transitions',async t=>{
+  const previous=env.DB
+  env.DB=localDB()
+  t.after(()=>{env.DB=previous})
+  const network=t.mock.method(globalThis,'fetch',()=>{throw Error('unexpected gateway')})
+  const guest=i=>(i+1).toString(16).padStart(64,'0')
+  const send=async(i,path,payload)=>{
+    const r=await api(path,payload,null,guest(i))
+    assert.ok(r.code<300,JSON.stringify(r.data))
+    return r.data
+  }
+  const rows=await populate(send)
+  assert.deepEqual(await populate(send),rows)
+  assert.equal(new Set(rows.map(r=>r.id)).size,24)
+  assert.equal(new Set(rows.map(o=>o.customer.name)).size,8)
+  assert.equal(new Set(rows.map(o=>o.customer.area)).size,5)
+  assert.equal(new Set(rows.flatMap(o=>o.kits.map(k=>k.id))).size,8)
+  const list=(await admin('list',{mode:'test',simulations:true})).data
+  assert.equal(list.count,24)
+  assert.equal(list.summary.reduce((n,row)=>n+row.collected,0),rows.reduce((n,row)=>n+(row.payment.paidAt?row.total:0),0))
+  assert.equal((await admin('list',{mode:'live'})).data.count,0)
+  assert.equal((await admin('list',{mode:'test',simulations:true,q:'Asha'})).data.count,3)
+  const waiting=rows.find(o=>o.status==='Awaiting payment')
+  const step={id:waiting.id,revision:1,action:'approve'}
+  assert.equal((await api('simulate',step,null,'f'.repeat(64))).code,404)
+  assert.equal((await api('admin/simulate',step,null,guest(7))).code,401)
+  assert.equal((await admin('simulate',{...step,action:'deliver'})).code,409)
+  assert.equal((await admin('simulate',step)).data.status,'Order placed')
+  assert.equal((await admin('simulate',step)).code,409)
+  const cod=(await api('orders',{...samples()[0].input,method:'cod',customer:{name:'Guest',phone:'9000000000',area:'Whitefield',street:'Test sample'}})).data
+  assert.equal((await admin('simulate',{id:cod.id,action:'pack',revision:1})).code,409)
+  assert.equal((await admin('list',{simulations:true})).data.count,24)
+  assert.equal((await admin('list',{})).data.count,25)
+  await env.DB.prepare('INSERT INTO settings (name,value) VALUES (?,?)').bind('mode','live').run()
+  assert.equal((await api('orders',{...samples()[0].input,mode:'live'})).code,400)
+  assert.equal((await admin('simulate',{...step,action:'pack',revision:2})).code,409)
+  assert.equal(network.mock.callCount(),0)
+})

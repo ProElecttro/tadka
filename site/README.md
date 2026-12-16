@@ -23,3 +23,11 @@ Use Node 22.13 or newer. Run npm ci, npm run build, npm test and node phone-chec
 ## Plan, shop and cook
 
 Open Plan with AI and try “Pav Bhaji for one, I have 10 g butter”. The kit supplies 5 g of the required 15 g. Copy a menu link, combine shopping lists and use cook mode with optional voice and a timer. Verify ingredients and allergens manually.
+
+## Order simulation
+
+[Run a simulation](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/simulate) or [open simulated orders as owner](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/admin?simulations=1). Test checkout also opens the simulator with the current cart. The original cart stays intact.
+
+Select a fictional customer and payment type. Use the individual buttons to test a declined UPI payment followed by a retry, an expiry, a refund before packing, or cash collection at delivery. Auto-play advances the selected order while the screen is open. Completed events persist in order history. The simulator never contacts Razorpay, a courier or a customer. Choosing a profile does not grant access to any other browser’s orders.
+
+Run `node seed.js` here with the loopback preview running, or `node seed.js --hosted` to populate the public test queue. The script uses eight separate guest sessions and submits three orders per customer through the store API. It only runs in test mode. It stores random fictional guest session keys in an ignored, local data file. Keep this file private and reuse it to resume a run without creating duplicates. A different checkout without that file creates another independent batch. The server calculates prices and stores simulation events, including failed attempts. Test collections count simulated successful payments and delivered cash orders, excluding simulated refunds. Live orders cannot enter this flow.

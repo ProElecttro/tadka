@@ -1,3 +1,5 @@
+import {TryOrder,Simulation} from './Simulation'
+import {simulated,label as simLabel} from './scenarios'
 import React, {useState, useEffect, useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {MapPin, ChevronDown, Search, Heart, ShoppingBag, Minus, Plus, Clock3, X, ArrowRight, ArrowLeft,
@@ -206,7 +208,7 @@ function Cart({cart, change, edit, checkout, close, list}) {
     <Action onClick={checkout}>Checkout <span>{money(bill.total)}<ArrowRight size={19}/></span></Action>
   </>
 }
-function Checkout({cart, area, setArea, place, pending, error}) {
+function Checkout({cart, area, setArea, place, pending, error, tryOrder}) {
   const [config,receive]=useState(null)
   const [unavailable,warn]=useState(false)
   useEffect(()=>{request('config').then(receive).catch(()=>warn(true))},[])
@@ -217,6 +219,7 @@ function Checkout({cart, area, setArea, place, pending, error}) {
   return <>
     <form className="pad scroll" id="checkout" autoComplete="off" onSubmit={event => {event.preventDefault(); place(Object.fromEntries(new FormData(event.target)),method,config.mode)}}>
       <div className="notice">{test?'Test checkout. Use the sample details. No real charges or deliveries.':'Live order. Tadka will receive your address and phone number for fulfilment.'}</div>
+      {test&&<button type="button" className="secondary" onClick={tryOrder}>Simulate UPI or cash with a test user</button>}
       <h3>Delivery details</h3>
       <label>Full name<input name="name" placeholder="Your name" required minLength={2} maxLength={70} defaultValue={test?'Demo Cook':''}/></label>
       <label>Mobile number<input name="phone" defaultValue={test?'9000000000':''} type="tel" inputMode="numeric" placeholder="10-digit mobile number" required pattern="[6-9][0-9]{9}" maxLength={10} title="Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9"/></label>
@@ -252,16 +255,17 @@ function Orders({orders, go, close, error, retry}) {
   if (!orders.length) return <Empty icon={ReceiptText} title="No orders yet" body="Place an order to see your kits and cooking instructions here." action={close}/>
   return <div className="scroll pad"><p className="tiny">Guest orders are available in the browser where you placed them.</p>
     {orders.map(order => <button className="order row" key={order.id} onClick={() => go(order)}>
-      <img src={picture(order.kits[0].id)} alt=""/><span><b>{order.kits.map(k => k.name).join(', ')}</b><small>{order.mode==='test'?'Test · ':''}{order.status} · {money(order.total)}</small><small>{new Date(order.created).toLocaleString('en-IN')}</small></span>
+      <img src={picture(order.kits[0].id)} alt=""/><span><b>{order.kits.map(k => k.name).join(', ')}</b><small>{simulated(order)?'Simulation · ':order.mode==='test'?'Test · ':''}{order.status} · {money(order.total)}</small><small>{new Date(order.created).toLocaleString('en-IN')}</small></span>
       <ChevronRight size={18}/></button>)}</div>
 }
-function Tracking({order, recipe, cancel, pending, error, confirmed, payment}) {
+function Tracking({order, recipe, cancel, pending, error, confirmed, payment, run, again, config}) {
   const [ask, setAsk] = useState(false)
   const stage = stages.indexOf(order.status)
   return <div className="scroll pad">
     <div className="success"><PackageCheck size={38}/><h2>{confirmed && stage === 0 ? 'Your kit order is in!' : order.status}</h2><p>{order.mode==='test'?'Test order':'Order'} #{order.id}</p></div>
     {order.mode==='test'&&<div className="notice">Test only. No money will be collected or kits dispatched.</div>}
-    {order.status==='Awaiting payment'&&<div className="payment-controls">
+    {simulated(order)&&<Simulation order={order} run={run} busy={pending} again={again} enabled={config?.mode==='test'}/>}
+    {!simulated(order)&&order.status==='Awaiting payment'&&<div className="payment-controls">
       <p>We’ll confirm your order once Razorpay verifies payment. If you already paid, check the status before retrying.</p>
       <button className="dark" disabled={pending} onClick={()=>payment(order,'pay')}>Continue to Razorpay · {money(order.total)}</button>
       <button className="secondary" disabled={pending} onClick={()=>payment(order,'check')}>Check payment</button>
@@ -271,7 +275,7 @@ function Tracking({order, recipe, cancel, pending, error, confirmed, payment}) {
     {order.kits.map((kit,i) => <button className="order row" key={i} onClick={() => recipe(kit)}>
       <img src={picture(kit.id)} alt=""/><span><b>{kit.name}</b><small>{serving(kit.people)} · {money(kit.price)}</small><small>View cooking steps</small></span><ChevronRight size={18}/></button>)}
     <p>{order.customer.name} · {order.customer.phone}<br/>{order.customer.street}, {order.customer.area}, Bengaluru {order.customer.pin}</p>
-    <p>{order.payment.method==='cod'?'Cash on delivery':order.payment.paidAt?'Payment verified by Razorpay':'Razorpay · unpaid'}</p><Bill bill={order}/>
+    <p>{simulated(order)?simLabel(order):order.payment.method==='cod'?'Cash on delivery':order.payment.paidAt?'Payment verified by Razorpay':'Razorpay · unpaid'}</p><Bill bill={order}/>
     {stage === 0 && order.payment.method==='cod' && <button className="link reset" disabled={pending} onClick={() => ask ? cancel(order.id) : setAsk(true)}>{ask ? 'Confirm cancellation' : 'Cancel order'}</button>}
     {error && <p role="alert" className="error">{error}</p>}
   </div>
@@ -283,7 +287,7 @@ function App() {
   const [saved, setSaved] = useLocal('saved',[])
   const [cart, setCart] = useLocal('cart',[])
   const [shared,setShared]=useState(()=>sharedPlan(location.hash))
-  const [panel, setPanel] = useState(shared?'shared':'')
+  const [panel, setPanel] = useState(shared?'shared':location.pathname==='/simulate'?'simulate':'')
   useEffect(()=>{
     function receive() {
       const incoming=sharedPlan(location.hash)
@@ -311,7 +315,7 @@ function App() {
   function change(items) {setCart(items); newKey(keyForOrder())}
   function show(name) {
     if(pending)return
-    if(panel==='shared')history.replaceState(null,'',location.pathname+location.search)
+    if(panel==='shared'||location.pathname==='/simulate')history.replaceState(null,'','/'+location.search)
     fail('');setPanel(name)
   }
   const close = () => show('')
@@ -338,15 +342,27 @@ function App() {
     }catch(e){if(!quiet)fail(e.message)}
     finally{if(!quiet)setPending(false)}
   }
-  async function place(customer,method,mode) {
+  async function simulate(action){
+    if(pending)return false
+    setPending(true);fail('')
+    try{
+      const result=await request('simulate',{id:current.id,revision:current.payment.events.length,action})
+      setCurrent(result);confirm(false)
+      return true
+    }catch(e){fail(e.message);return false}
+    finally{setPending(false)}
+  }
+  async function place(customer,method,mode,practice) {
     if (pending) return
     setPending(true); fail('')
     try {
-      const order = await request('orders',{cart, customer, method, mode, total:quote(cart).total, request:requestKey})
+      const items=practice?.items||cart
+      const order = await request('orders',{cart:items,customer,method,mode,profile:practice?.profile,total:quote(items).total,request:requestKey})
       setOrders([order,...(orders || [])])
-      change([])
+      if(practice)newKey(keyForOrder())
+      else change([])
       track(order,true)
-      if(order.status==='Awaiting payment')await payment(order,'pay')
+      if(!simulated(order)&&order.status==='Awaiting payment')await payment(order,'pay')
     } catch (err) {fail(err.message)} finally { setPending(false) }
   }
   async function cancel(id) {
@@ -371,19 +387,20 @@ function App() {
       const order=list.find(o=>o.id===id)
       if(!order){setPanel('orders');return}
       track(order)
-      if(order.status==='Awaiting payment')payment(order,'check')
+      if(!simulated(order)&&order.status==='Awaiting payment')payment(order,'check')
     }).catch(()=>{})
   }, [])
   useEffect(() => {
     if (panel === 'orders') loadOrders()
     if (panel !== 'track') return
-    if(current.status==='Awaiting payment') {
+    if(simulated(current)&&['Expired','Cancelled','Refunded','Delivered'].includes(current.status))return
+    if(!simulated(current)&&current.status==='Awaiting payment') {
       const verify=setInterval(()=>{if(!document.hidden)payment(current,'check',true)},15000)
       return ()=>clearInterval(verify)
     }
     const poll = setInterval(() => request('orders').then(list => {
       const data = list.find(o => o.id === current.id)
-      if (data) setCurrent(data)
+      if (data) setCurrent(prev=>prev?.id!==data.id||(prev.updated||0)>(data.updated||0)?prev:data)
     }).catch(() => fail('Could not refresh status. Reopen Orders to retry.')),5000)
     return () => clearInterval(poll)
   },[panel,current?.status])
@@ -407,7 +424,7 @@ function App() {
   if (filters.sort === 'Quickest first') filtered.sort((a,b) => a.time - b.time)
   const count = Object.keys(defaults).filter(k => filters[k] !== defaults[k]).length
   const panels = {
-    shared: ['Shared kits'], plan: ['Tadka AI'], list: ['Shopping list','cart'], cook: [byId.get(item?.id)?.name,'list'], area: ['Delivery area'], help: ['How it works'], filters: ['Filters & sorting'], dish: [byId.get(item?.id)?.name, editing && 'cart'],
+    simulate: ['Order simulator'], shared: ['Shared kits'], plan: ['Tadka AI'], list: ['Shopping list','cart'], cook: [byId.get(item?.id)?.name,'list'], area: ['Delivery area'], help: ['How it works'], filters: ['Filters & sorting'], dish: [byId.get(item?.id)?.name, editing && 'cart'],
     full: ['Cart limit'], cart: ['Your cart'], checkout: ['Checkout','cart'], orders: ['Your orders'], track: ['Order details','orders'],
     recipe: [byId.get(item?.id)?.name, 'track']
   }
@@ -453,7 +470,7 @@ function App() {
         </div> : <Empty icon={onlySaved ? Heart : Search} title={onlySaved && !saved.length ? 'No saved kits yet' : 'No matching kits'} body={onlySaved && !saved.length ? 'Tap the heart on a kit to save it here.' : 'Try another dish or clear your filters.'} action={reset} label="Show all kits"/>}
       </section>
     </main>
-    <footer className="container row"><Logo/><span><Leaf size={16}/>Vegetarian meal kits · Bengaluru{config?.mode==='test'?' · Test mode':''}</span><button className="link" onClick={()=>show('help')}>How it works</button><a className="link" href="/admin">Admin</a></footer>
+    <footer className="container row"><Logo/><span><Leaf size={16}/>Vegetarian meal kits · Bengaluru{config?.mode==='test'?' · Test mode':''}</span><button className="link" onClick={()=>show('help')}>How it works</button> {config?.mode==='test'&&<button className="link" onClick={()=>show('simulate')}>Simulate order</button>}<a className="link" href="/admin">Admin</a></footer>
     {cart.length > 0 && <button className="mobilecart primary" onClick={() => show('cart')}><span><ShoppingBag size={18}/>{cart.length} {cart.length === 1 ? 'kit' : 'kits'} · {money(quote(cart).subtotal)}</span><span>View cart <ArrowRight size={17}/></span></button>}
     {panel && <Drawer key={panel} title={panels[panel][0]} back={panels[panel][1] && (() => show(panels[panel][1]))} close={close}>
       {panel === 'help' && <Help/>}
@@ -468,9 +485,10 @@ function App() {
       {panel === 'list' && <List cart={cart} edit={i=>{setItem(cart[i]);show('cook')}}/>}
       {panel === 'cook' && <Dish {...{item,saved,toggle}} readOnly/>}
       {panel === 'cart' && <Cart list={()=>show('list')} {...{cart, change, close}} edit={i => {editIndex(i); setItem(cart[i]); show('dish')}} checkout={() => show('checkout')}/>}
-      {panel === 'checkout' && <Checkout {...{cart, area, setArea, place, pending, error}}/>}
+      {panel === 'simulate' && <TryOrder {...{cart,config,place,error,pending}}/>}
+      {panel === 'checkout' && <Checkout tryOrder={()=>show('simulate')} {...{cart, area, setArea, place, pending, error}}/>}
       {panel === 'orders' && <Orders {...{orders, close, error}} go={track} retry={loadOrders}/>}
-      {panel === 'track' && <Tracking order={current} {...{cancel, pending, error, confirmed, payment}} recipe={kit => {setItem(kit); show('recipe')}}/>}
+      {panel === 'track' && <Tracking order={current} run={simulate} again={()=>show('simulate')} config={config} {...{cancel, pending, error, confirmed, payment}} recipe={kit => {setItem(kit); show('recipe')}}/>}
       {panel === 'recipe' && <Dish {...{item, saved, toggle}} readOnly/>}
     </Drawer>}
   </>

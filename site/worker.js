@@ -1,3 +1,5 @@
+import {advanceTest} from './simulate.js'
+import {profiles,simulated} from './client/src/scenarios.js'
 import {waiting,problem,first,modeInfo,configure,connections,processPayment,webhook} from './payments.js'
 import {areas, stages, quote} from './client/src/menu.js'
 
@@ -42,6 +44,9 @@ async function dashboard(env,input) {
   const config=await modeInfo(db)
   const mode=['test','live'].includes(input.mode)?input.mode:config.mode
   const where=['mode=?'],args=[mode]
+  const examples=mode==='test'&&input.simulations===true
+  const simulatedOnly="json_extract(payment,'$.method') IN ('sim-upi','sim-cod')"
+  if(examples)where.push(simulatedOnly)
   if(input.status){where.push('status=?');args.push(String(input.status))}
   const q=String(input.q||'').toLowerCase().trim().slice(0,80)
   if(q) {
@@ -51,11 +56,11 @@ async function dashboard(env,input) {
   const match=where.join(' AND ')
   const offset=Number.isSafeInteger(input.offset)&&input.offset>=0?input.offset:0
   const [summary,count,list]=await db.batch([
-    db.prepare("SELECT status, count(*) AS n, sum(CASE WHEN json_extract(payment,'$.paidAt') IS NOT NULL OR (status='Delivered' AND coalesce(json_extract(payment,'$.method'),'cod')='cod') THEN json_extract(details,'$.total') ELSE 0 END) AS collected FROM orders WHERE mode=? GROUP BY status").bind(mode),
+    db.prepare("SELECT status, count(*) AS n, sum(CASE WHEN json_extract(payment,'$.paidAt') IS NOT NULL OR (status='Delivered' AND coalesce(json_extract(payment,'$.method'),'cod')='cod') THEN json_extract(details,'$.total') ELSE 0 END) AS collected FROM orders WHERE mode=?"+(examples?' AND '+simulatedOnly:"")+" GROUP BY status").bind(mode),
     db.prepare('SELECT count(*) AS n FROM orders WHERE '+match).bind(...args),
     db.prepare('SELECT * FROM orders WHERE '+match+' ORDER BY created DESC,id DESC LIMIT 25 OFFSET ?').bind(...args,offset)
   ])
-  return reply({config,connections:await connections(env),mode,summary:summary.results,count:count.results[0].n,orders:list.results.map(details)})
+  return reply({simulations:examples,config,connections:await connections(env),mode,summary:summary.results,count:count.results[0].n,orders:list.results.map(details)})
 }
 async function handle(request,env,url) {
   const db=env.DB,path=url.pathname
@@ -88,25 +93,38 @@ async function handle(request,env,url) {
     const {mode,razorpay}=await modeInfo(db)
     if((input.mode??'test')!==mode)problem('The store mode changed. Refresh and review checkout.',409)
     const method=input.method??'cod'
-    if(!['cod','razorpay'].includes(method)||method==='razorpay'&&!razorpay)problem('This payment option is unavailable.')
+    const simulation=mode==='test'&&['sim-upi','sim-cod'].includes(method)
+    const profile=Number.isInteger(input.profile)&&profiles[input.profile]
+    if(simulation&&!profile)problem('Choose a sample customer.')
+    if((!simulation&&!['cod','razorpay'].includes(method))||(method==='razorpay'&&!razorpay))problem('This payment option is unavailable.')
     let order
-    try {order=checkout(input)}catch(err){problem(err instanceof TypeError?'Check your order.':err.message)}
+    try {
+      if(simulation){
+        const bill=quote(input.cart)
+        if(bill.total!==input.total)problem('Your total changed. Check the cart.')
+        order={...bill,customer:profile.customer}
+      }else order=checkout(input)
+    }catch(err){problem(err instanceof TypeError?'Check your order.':err.message)}
     const id=crypto.randomUUID().replaceAll('-','').slice(0,16).toUpperCase()
-    const status=method==='cod'?stages[0]:waiting
+    const status=['cod','sim-cod'].includes(method)?stages[0]:waiting
+    const now=Date.now()
+    const payment=simulation?{method,events:[{status,at:now}]}:{method}
     const [,record]=await db.batch([
       db.prepare("INSERT INTO orders (id,owner,request,created,status,details,mode,payment) SELECT ?,?,?,?,?,?,?,? WHERE coalesce((SELECT value FROM settings WHERE name='mode'),'test')=? ON CONFLICT(owner,request) DO NOTHING")
-        .bind(id,owner,input.request,Date.now(),status,JSON.stringify(order),mode,JSON.stringify({method}),mode),
+        .bind(id,owner,input.request,now,status,JSON.stringify(order),mode,JSON.stringify(payment),mode),
       db.prepare('SELECT * FROM orders WHERE owner=? AND request=?').bind(owner,input.request)
     ])
     const row=record.results[0]
     if(!row||row.mode!==mode||row.details!==JSON.stringify(order)||JSON.parse(row.payment)?.method!==method)problem('Order changed. Review your order history before retrying.',409)
     return reply(details(row),201)
   }
-  if(!['/api/cancel','/api/payment','/api/admin/payment','/api/admin/update'].includes(path))problem('Unknown route.',404)
+  if(!['/api/simulate','/api/admin/simulate','/api/cancel','/api/payment','/api/admin/payment','/api/admin/update'].includes(path))problem('Unknown route.',404)
   if(typeof input.id!=='string')problem('Invalid order.')
   const row=await first(db,'SELECT * FROM orders WHERE id=?',input.id)
   if(!row||(!admin&&row.owner!==owner))problem('Order not available.',404)
   const order=details(row)
+  if(path.endsWith('/simulate'))return reply(details(await advanceTest(db,row,input)))
+  if(simulated(order))problem('Use the simulation controls for this order.',409)
   if(path.endsWith('/payment')){
     if(order.payment.method!=='razorpay')problem('Not an online order.')
     const action=admin?(input.action==='void'?'void':'check'):(input.action==='pay'?'pay':'check')
@@ -131,7 +149,7 @@ export default {
       try{return await handle(request,env,url)}
       catch(err){return err.httpStatus?reply({error:err.message},err.httpStatus):reply({error:'Unable to process this request. Please retry.'},500)}
     }
-    const path=['/','/kitchen','/admin'].includes(url.pathname)||/^\/pay\/[A-F0-9]{16}$/.test(url.pathname)?'/index.html':url.pathname
+    const path=['/','/kitchen','/admin','/simulate'].includes(url.pathname)||/^\/pay\/[A-F0-9]{16}$/.test(url.pathname)?'/index.html':url.pathname
     const asset=assets[path]
     if(!asset)return new Response('Not found',{status:404})
     const [type,body]=asset

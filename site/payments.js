@@ -74,7 +74,7 @@ function validate(link,row){
 }
 export async function processPayment(env,row,action,origin){
   const db=env.DB
-  if(row.status!==waiting)return row
+  if(row.status!==waiting||JSON.parse(row.payment)?.method!=='razorpay')return row
   const keys=await readKeys(env,row.mode)
   const saved=JSON.parse(row.payment)
   const amount=JSON.parse(row.details).total*100
@@ -129,7 +129,7 @@ export async function webhook(request,env,mode){
   const link=event.payload?.payment_link?.entity
   if(!link?.reference_id)return
   const row=await lookup(env.DB,link.reference_id)
-  if(!row||row.mode!==mode||row.status!==waiting)return
+  if(!row||row.mode!==mode||row.status!==waiting||JSON.parse(row.payment)?.method!=='razorpay')return
   validate(link,row)
   if(JSON.parse(row.payment)?.link && JSON.parse(row.payment).link!==link.id)problem('Unknown link.',409)
   const updated=await processPayment(env,row,'check')

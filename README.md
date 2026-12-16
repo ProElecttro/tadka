@@ -6,6 +6,10 @@ Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai 
 
 ![Tadka desktop menu with serving controls and four Indian dishes](docs/storefront.png)
 
+## Try an order simulation
+
+[Choose a fictional customer](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/simulate) and run an order through UPI approval or decline, packing, delivery, cancellation or refund. [View the simulated queue](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/admin?simulations=1) with the site owner account. The simulator works in test mode without Razorpay credentials.
+
 ## Orders and payments
 
 [Open the owner dashboard](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/admin) and sign in with the site owner account to view orders from every customer. The public storefront defaults to test checkout. The hosted version supports Razorpay online payments including UPI and manual cash collection. [Merchant setup, security and operating instructions](site/README.md) cover keys, payment verification, the explicit live switch and order management.

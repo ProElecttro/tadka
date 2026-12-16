@@ -1,3 +1,5 @@
+import {Simulation} from './Simulation'
+import {simulated,label as simLabel} from './scenarios'
 import React,{useState,useEffect,useRef} from 'react'
 import {Settings2,Printer,RefreshCw,Search,PackageCheck,ShieldCheck,Phone,Store,LogOut,ChevronLeft,ChevronRight} from 'lucide-react'
 import {apiFetch} from './session'
@@ -7,8 +9,8 @@ import './admin.css'
 const money=n=>'₹'+n.toLocaleString('en-IN')
 const date=n=>new Date(n).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})
 const waiting='Awaiting payment'
-const states=[waiting,...stages,'Cancelled','Expired']
-const payment=o=>o.payment.method==='cod'?(o.status==='Delivered'?'Cash collected':'Cash on delivery'):(o.payment.paidAt?'Paid via Razorpay':'Razorpay · unpaid')
+const states=[waiting,...stages,'Cancelled','Expired','Payment failed','Refunded']
+const payment=o=>simulated(o)?simLabel(o):o.payment.method==='cod'?(o.status==='Delivered'?'Cash collected':'Cash on delivery'):(o.payment.paidAt?'Paid via Razorpay':'Razorpay · unpaid')
 async function api(path,body){
   const r=await apiFetch('admin/'+path,body)
   const data=await r.json()
@@ -57,7 +59,7 @@ function Settings({data,act,busy}) {
     </section>
   </div>
 }
-function Ticket({order:o,act,busy}){
+function Ticket({order:o,act,busy,enabled}){
   const idx=stages.indexOf(o.status)
   const [confirm,ask]=useState('')
   const update=action=>act('update',{id:o.id,status:o.status,action})
@@ -70,13 +72,13 @@ function Ticket({order:o,act,busy}){
     <p>{date(o.created)} IST · {o.mode.toUpperCase()}</p>
     <div className="row summarybox"><div><b>{o.status}</b><p>{payment(o)}</p></div><h2>{money(o.total)}</h2></div>
     {o.payment.link&&<p>{o.payment.link} {o.payment.transaction}</p>}
-    <div className="row"><h3>{o.customer.name}</h3><a href={'tel:'+o.customer.phone}><Phone size={14}/> {o.customer.phone}</a></div>
+    <div className="row"><h3>{o.customer.name}</h3>{simulated(o)?<b>{o.customer.phone}</b>:<a href={'tel:'+o.customer.phone}><Phone size={14}/> {o.customer.phone}</a>}</div>
     <p>{o.customer.street}, {o.customer.area}, Bengaluru {o.customer.pin}</p>
-    <div className="commands">
+    {simulated(o)?<Simulation enabled={enabled} busy={busy} order={o} key={o.id} run={action=>act('simulate',{action,id:o.id,revision:o.payment.events.length})}/>:<div className="commands">
       {label&&<button disabled={busy} className="dark" onClick={()=>update('advance')}>{label}</button>}
       {o.status===waiting&&<button className="dark" disabled={busy} onClick={()=>check('check')}>Verify payment</button>}
       {canCancel&&<button className="link" disabled={busy} onClick={()=>confirm? (cod?update('cancel'):check('void')):ask('yes')}>{confirm?'Confirm cancellation':'Cancel order'}</button>}
-    </div>
+    </div>}
     {o.kits.map((kit,i)=><div key={i} className="packing">
       <h4>{kit.name} · Serves {kit.people}</h4>
       {kit.skip.length>0&&<p>Leave out — {kit.skip.join(', ')}</p>}
@@ -90,7 +92,8 @@ function Ticket({order:o,act,busy}){
 export default function Kitchen(){
   const [data,set]=useState(null),[error,fail]=useState(''),[note,tell]=useState('')
   const [denied,deny]=useState(0),[busy,lock]=useState(false),[settings,open]=useState(false)
-  const [q,search]=useState(''),[filter,change]=useState({mode:'',offset:0,status:'',q:''})
+  const samples=new URLSearchParams(location.search).get('simulations')==='1'
+  const [q,search]=useState(''),[filter,change]=useState({mode:samples?'test':'',simulations:samples,offset:0,status:'',q:''})
   const [selected,pick]=useState('')
   const current=useRef(0),ticket=useRef(null)
   function report(e){
@@ -117,7 +120,7 @@ export default function Kitchen(){
     try{
       const r=await api(path,input)
       tell(path==='settings'?r.connected?'Razorpay keys verified and saved.':'Store mode updated.':r.status||'Order updated.')
-      if(r.mode)reset({mode:r.mode})
+      if(path==='settings'&&r.mode)reset({mode:r.mode,simulations:false})
       await load()
       return true
     }catch(e){tell(e.message);if(e.status===401||e.status===403)report(e);return false}
@@ -125,7 +128,7 @@ export default function Kitchen(){
   }
   if(!data)return <main className="gate"><img src="/tadka.svg" width="66" alt=""/><h2>Tadka admin</h2>
     <p>{error||'Checking access…'}</p>
-    {denied?<a target="_top" className="dark" href={denied===401?'/signin-with-chatgpt?return_to=%2Fadmin':'/signout-with-chatgpt?return_to=%2Fadmin'}>{denied===401?'Sign in with ChatGPT':'Switch account'}</a>:error&&<button onClick={load}>Retry</button>}
+    {denied?<a target="_top" className="dark" href={denied===401?'/signin-with-chatgpt?return_to='+encodeURIComponent(samples?'/admin?simulations=1':'/admin'):'/signout-with-chatgpt?return_to=%2Fadmin'}>{denied===401?'Sign in with ChatGPT':'Switch account'}</a>:error&&<button onClick={load}>Retry</button>}
     <a href="/">Back to Tadka</a></main>
   const count=s=>data.summary.find(r=>r.status===s)?.n||0
   const active=stages.slice(0,3).reduce((n,s)=>n+count(s),0)
@@ -140,7 +143,11 @@ export default function Kitchen(){
     {error&&<p role="alert" className="error">{error}</p>}
     {note&&<p role="status" className="notice">{note}</p>}
     {settings?<Settings {...{act,busy,data}}/>:<>
-      <div className="row heading"><h2>Orders</h2><div className="tabs">{['test','live'].map(m=><button key={m} aria-pressed={data.mode===m} onClick={()=>reset({mode:m})}>{m==='test'?'Test':'Live'}</button>)}</div></div>
+      <div className="row heading"><h2>Orders</h2><div className="tabs">{['test','live'].map(m=><button key={m} aria-pressed={data.mode===m} onClick={()=>reset({mode:m,simulations:false})}>{m==='test'?'Test':'Live'}</button>)}</div></div>
+      {data.mode==='test'&&<div className="test-switch">
+        <label><input type="checkbox" checked={!!filter.simulations} onChange={e=>reset({simulations:e.target.checked})}/>Simulations only</label>
+        {data.config.mode==='test'&&<a href="/simulate" target="_blank" rel="noopener">Try a test customer</a>}
+      </div>}
       <div className="metrics">{[['In progress',active],['Awaiting payment',count(waiting)],['Delivered',count('Delivered')],[data.mode==='live'?'Collected':'Test collections',money(data.summary.reduce((n,s)=>n+s.collected,0))]].map(([name,value])=><section key={name}>{name}<h2>{value}</h2></section>)}</div>
       <div className="board"><section>
         <form className="find" onSubmit={e=>{e.preventDefault();reset({q})}}>
@@ -156,7 +163,7 @@ export default function Kitchen(){
         </button>)}
         {data.count>25&&<div className="row"><button aria-label="Previous page" disabled={!filter.offset} onClick={()=>reset({offset:filter.offset-25})}><ChevronLeft/></button>{filter.offset+1}–{filter.offset+data.orders.length}<button aria-label="Next page" disabled={filter.offset+25>=data.count} onClick={()=>reset({offset:filter.offset+25})}><ChevronRight/></button></div>}
       </section>
-      <div ref={ticket}>{order?<Ticket key={order.id+order.status} {...{order,act,busy}}/>:<section className="empty"><PackageCheck/><h3>No matching orders</h3><p>Orders from all customers will appear here.</p></section>}</div></div>
+      <div ref={ticket}>{order?<Ticket enabled={data.config.mode==='test'} key={simulated(order)?order.id:order.id+order.status} {...{order,act,busy}}/>:<section className="empty"><PackageCheck/><h3>No matching orders</h3><p>Orders from all customers will appear here.</p></section>}</div></div>
     </>}
   </main>
 }
