@@ -6,6 +6,18 @@ Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai 
 
 ![Tadka desktop menu with serving controls and four Indian dishes](docs/storefront.png)
 
+## Plan tonight’s meal
+
+Open **Plan with AI**. Try “Pav Bhaji for one, I have 10 g butter” or “3 meals for two under ₹500”. The first gives you 5 g of butter to buy, with 10 g supplied from home. The second checks distinct combinations against a total that includes packing and delivery.
+
+- A small softmax classifier trains in your browser on menu descriptions and curated English and Hinglish examples. It ranks the eight existing dishes using words and character trigrams. It cannot generate arbitrary recipes or verify dietary restrictions. Review the allergen notes before cooking.
+- The planner parses common prompts and accepts explicit controls for 1–8 people, 1–5 different meals, total rupees and minutes per dish. Review the interpreted settings. Pantry amounts are allocated once per plan. Additional plans and existing cart items have separate allocations.
+- For a single kit, use **Have a partial amount?**. A fixed pantry amount stays constant as servings change. Unchecking an item supplies the full amount for any serving size. The server prices each remaining ingredient proportionally, rounded to the nearest rupee with a ₹1 minimum per packed item.
+- **Copy menu link** shares dishes, servings, skipped items and pantry amounts in the URL fragment. Anyone with the link can see those choices. Order history, checkout details and guest keys stay out of the link. The recipient reviews the kits before adding them.
+- **Shopping list & cooking** in the cart combines matching ingredients, saves ticks in this browser for the same cart and supports copying or sharing the list. Tap a dish to follow scaled steps with optional browser voice playback and a timer. Keep cook mode open while timing. No checkout is required.
+
+Run `node tests/planner-browser.js` from the repository root with the [hosted preview](site/README.md) running on port 5186. This exercises sharing to another browser, partial amounts through packing, checklist persistence and step-by-step cooking.
+
 ## Campaign posters
 
 [![Three Tadka posters for Kadhai Paneer, Pav Bhaji and Veg Biryani](campaign/posters-preview.png)](campaign/)

@@ -49,7 +49,7 @@ try {
     await click('More people',dialog)
     await see('240 g')
     await see('12 g')
-    await dialog.getByText('Salt',{exact:true}).click()
+    await dialog.getByRole('checkbox',{name:/Salt/}).click()
     await click('Recipe',dialog)
     await see('From your kitchen — Salt')
     await click(/Add to cart/,dialog)

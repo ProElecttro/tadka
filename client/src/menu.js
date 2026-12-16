@@ -155,18 +155,43 @@ export const quantities = (dish, people) =>
     name, amount: Math.round(amount * people * 100) / 100, unit, price: price * people
   }))
 
-export function getKit({id, people, skip = []}) {
+export function previewKit({id, people, skip = [], stock = {}}) {
   const dish = byId.get(id)
   if (!dish || !Number.isInteger(people) || people < 1 || people > maxPeople || !Array.isArray(skip)) {
     throw new Error('Check your dish and serving size.')
   }
   const all = quantities(dish, people)
-  const ingredients = all.filter(item => !skip.includes(item.name))
-  if (!ingredients.length || ingredients.length + skip.length !== all.length) {
-    throw new Error('Check your ingredient selection.')
+  if (!stock || Array.isArray(stock) || typeof stock !== 'object' ||
+      new Set(skip).size !== skip.length || skip.some(name => !all.some(i => i.name === name))) {
+    throw Error('Check your ingredient selection.')
+  }
+  for (const [name, value] of Object.entries(stock)) {
+    const row = all.find(i => i.name === name)
+    if (!row || skip.includes(name) || !Number.isFinite(value) || value <= 0 || value > 100000 ||
+        Math.round(value * 100) / 100 !== value || (row.unit === 'pc' && !Number.isInteger(value))) {
+      throw Error('Check your pantry amounts.')
+    }
+  }
+  // Stock is a fixed amount reserved for this kit. A skipped row always means
+  // the entire recipe amount, even after changing the number of servings.
+  const home = [], ingredients = []
+  for (const row of all) {
+    const {name, unit, amount, price} = row
+    const used = skip.includes(name) ? amount : Math.min(stock[name] || 0, amount)
+    if (used) home.push({name, unit, amount:used})
+    if (used < amount) {
+      const left = Math.round((amount - used) * 100) / 100
+      ingredients.push({...row, amount:left, price:Math.max(1, Math.round(price * left / amount))})
+    }
   }
   const price = ingredients.reduce((total, item) => total + item.price, kitFee)
-  return {id, name: dish.name, people, skip, ingredients, price}
+  return {id, name: dish.name, people, skip, stock, home, ingredients, price}
+}
+
+export function getKit(input) {
+  const kit = previewKit(input)
+  if (!kit.ingredients.length) throw Error('Your pantry already covers this kit.')
+  return kit
 }
 
 export function quote(cart) {

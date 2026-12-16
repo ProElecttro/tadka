@@ -76,6 +76,7 @@ export default function Kitchen() {
         {order.kits.map((kit,i) => <section key={i}>
           <h4>{i+1}. {kit.name} · {kit.people} {kit.people === 1 ? 'person' : 'people'}</h4>
           {kit.skip.length > 0 && <p className="tiny">Leave out — {kit.skip.join(', ')}</p>}
+          {kit.home?.filter(i=>!kit.skip.includes(i.name)).map(i=><p key={i.name} className="tiny">Customer supplies {i.amount} {i.unit} of {i.name}. Pack only the amounts below.</p>)}
           {kit.ingredients.map(({name,amount,unit}) => <div className="row pack-line" key={name}><span>{name}</span><b>{amount} {unit}</b></div>)}
         </section>)}
         {action && <button className="primary" disabled={pending} onClick={() => sync(order)}>{action}<ArrowRight size={18}/></button>}

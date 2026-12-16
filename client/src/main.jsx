@@ -2,10 +2,12 @@ import React, {useState, useEffect, useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {MapPin, ChevronDown, Search, Heart, ShoppingBag, Minus, Plus, Clock3, X, ArrowRight, ArrowLeft,
   LayoutGrid, CookingPot, Soup, Store, Sunrise, SlidersHorizontal, Check, UsersRound, ChefHat,
-  Play, Flame, ReceiptText, ChevronRight, PackageCheck, Truck, Banknote, BookOpen, Trash2,
+  Sparkles, Flame, ReceiptText, ChevronRight, PackageCheck, Truck, Banknote, BookOpen, Trash2,
   Leaf, RotateCcw, Package, CircleCheck, Timer, ExternalLink, ListChecks} from 'lucide-react'
-import {menu, byId, maxPeople, maxKits, kitFee, quote, getKit, quantities, areas, stages} from './menu'
+import {menu, byId, maxPeople, maxKits, kitFee, previewKit, quote, getKit, quantities, areas, stages} from './menu'
 import './style.css'
+import {sharedPlan} from './planner'
+import {Stock, Planner, List, Cook, ShareMenu, Shared} from './Studio'
 import Kitchen from './Kitchen'
 
 const groups = [
@@ -41,9 +43,9 @@ async function request(path, payload) {
 function Logo() {
   return <a className="brand" href="./"><img src="/tadka.svg" alt=""/>Tadka</a>
 }
-function Stepper({value, set}) {
+function Stepper({value, set, lock=false}) {
   return <div className="stepper">
-    <button aria-label="Fewer people" disabled={value === 1} onClick={() => set(value - 1)}><Minus size={17}/></button>
+    <button aria-label="Fewer people" disabled={value === 1 || lock} onClick={() => set(value - 1)}><Minus size={17}/></button>
     <strong aria-live="polite">{serving(value)}</strong>
     <button aria-label="More people" disabled={value === maxPeople} onClick={() => set(value + 1)}><Plus size={17}/></button>
   </div>
@@ -98,13 +100,21 @@ function Dish({item, editing, save, saved, toggle, readOnly = false}) {
   const dish = byId.get(id)
   const [people, set] = useState(item.people)
   const [skip, setSkip] = useState(item.skip || [])
+  const [stock, setStock] = useState(item.stock || {})
+  const [cooking, cook] = useState(false)
   const [recipe, showRecipe] = useState(readOnly)
   const all = quantities(dish, people)
-  const kit = getKit({id, people, skip})
+  const kit = previewKit({id, people, skip, stock})
   const savings = getKit({id, people}).price - kit.price
   function select(name) {
+    const next={...stock}
+    delete next[name]
+    setStock(next)
+    if(stock[name] && !kit.ingredients.some(i=>i.name===name))return
     setSkip(skip.includes(name) ? skip.filter(s => s !== name) : [...skip, name])
   }
+  if(cooking)return <Cook dish={dish} people={people} exit={()=>cook(false)}/>
+  const pantry=kit.home.map(i=>skip.includes(i.name)?i.name:i.name+' '+i.amount+' '+i.unit)
   return <>
     <div className="scroll">
       <div className="dish-image"><img src={picture(id)} alt={dish.name}/><Save {...{dish,saved,toggle}}/></div>
@@ -119,18 +129,25 @@ function Dish({item, editing, save, saved, toggle, readOnly = false}) {
         </div>
         {recipe ? <>
           <p className="tiny"><b>Equipment</b> {dish.tools}</p>
-          {skip.length > 0 && <p className="notice">From your kitchen — {skip.join(', ')}</p>}
+          {pantry.length > 0 && <p className="notice">From your kitchen — {pantry.join(', ')}</p>}
+          <button className="secondary" onClick={()=>cook(true)}><ChefHat size={18}/>Start cook mode</button>
           <ol className="recipe">{dish.steps.map((step,i) => <li key={i}>{step.replace(/\{(\d+)\}/g, (_, n) => n * people)}</li>)}</ol>
         </> : <>
           {!readOnly && <p className="tiny">Have something at home? Uncheck it to leave it out and save. You supply water.</p>}
-          {['Main ingredients','Masalas & essentials'].map((group,i) => <section key={group}>
+          {!readOnly && <details className="measure" open={Object.keys(stock).length>0 || undefined}>
+            <summary>Have a partial amount?</summary>
+            <p className="tiny">Enter what you have for this kit. We’ll pack the difference, priced proportionally to the nearest rupee (₹1 minimum per item).</p>
+            <Stock rows={all.map(r=>[r.name,r.unit])} stock={stock} set={setStock} disabled={skip}/>
+          </details>}
+          {['Main ingredients' ,'Masalas & essentials'].map((group,i) => <section key={group}>
             <h4>{group}</h4>
             {all.slice(i ? dish.fresh.length : 0, i ? undefined : dish.fresh.length).map(({name, amount, unit, price}) => {
-              const selected = !skip.includes(name)
+              const packed=kit.ingredients.find(i=>i.name===name)
+              const selected = !!packed
               return <label className={'ingredient ' + (selected ? '' : 'skipped')} key={name}>
                 {!readOnly && <input type="checkbox" checked={selected} disabled={selected && kit.ingredients.length === 1} onChange={() => select(name)}/>}
-                <span>{name}</span><b>{amount} {unit}</b>
-                <small>{readOnly ? selected ? 'In kit' : 'At home' : money(price)}</small>
+                <span>{name}{stock[name]>0&&<small className="using">{kit.home.find(i=>i.name===name).amount} {unit} at home</small>}</span><b>{packed?.amount??amount} {unit}</b>
+                <small>{readOnly ? selected ? 'In kit' : 'At home' : money(packed?.price??price)}</small>
               </label>
             })}
           </section>)}
@@ -140,7 +157,7 @@ function Dish({item, editing, save, saved, toggle, readOnly = false}) {
         <details><summary>How we estimate portions</summary><p className="tiny">{dish.note} These are our serving estimates. <a href={source(dish)} target="_blank" rel="noreferrer">Swasthi’s recipe <ExternalLink size={12}/></a></p></details>
       </div>
     </div>
-    {!readOnly && <Action onClick={() => save({id,people,skip})}><span>{editing ? 'Update kit' : 'Add to cart'}{savings > 0 && <small> · Save {money(savings)}</small>}</span><span>{money(kit.price)} <ShoppingBag size={18}/></span></Action>}
+    {!readOnly && <Action disabled={!kit.ingredients.length} onClick={() => save({id,people,skip,stock})}>{!kit.ingredients.length?'Everything is at home':<><span>{editing ? 'Update kit' : 'Add to cart'}{savings > 0 && <small> · Save {money(savings)}</small>}</span><span>{money(kit.price)} <ShoppingBag size={18}/></span></>}</Action>}
   </>
 }
 function Filters({filters, apply}) {
@@ -166,7 +183,7 @@ function Bill({bill}) {
     <div className="row total"><strong>Total</strong><strong>{money(bill.total)}</strong></div>
   </div>
 }
-function Cart({cart, change, edit, checkout, close}) {
+function Cart({cart, change, edit, checkout, close, list}) {
   if (!cart.length) return <Empty icon={ShoppingBag} title="Your cart is empty" body="Pick a dish and choose how many people to cook for." action={close}/>
   const bill = quote(cart)
   return <>
@@ -175,14 +192,16 @@ function Cart({cart, change, edit, checkout, close}) {
       {bill.kits.map((kit,i) => <div key={i} className="cart-item">
         <img src={picture(kit.id)} alt=""/>
         <div><div className="row"><h3>{kit.name}</h3><b>{money(kit.price)}</b></div>
-        <p className="tiny">{kit.ingredients.length} ingredients {kit.skip.length > 0 && '· ' + kit.skip.length + ' skipped'}</p>
+        <p className="tiny">{kit.ingredients.length} ingredients {kit.home.length > 0 && '· ' + kit.home.length + ' from home'}</p>
         <button className="link" onClick={() => edit(i)}>Edit ingredients</button></div>
         <div className="row">
-          <Stepper value={kit.people} set={people => change(cart.map((k,j) => j === i ? {...k,people} : k))}/>
+          <Stepper value={kit.people} lock={kit.people>1 && !previewKit({...cart[i],people:kit.people-1}).ingredients.length} set={people => change(cart.map((k,j) => j === i ? {...k,people} : k))}/>
           <button className="icon" aria-label={'Remove ' + kit.name} onClick={() => change(cart.filter((_,j) => i !== j))}><Trash2 size={19}/></button>
         </div>
       </div>)}
       <button className="link reset" onClick={close}><Plus size={18}/> Add another kit</button>
+      <button className="secondary" onClick={list}><ListChecks size={18}/>Shopping list & cooking</button>
+      <ShareMenu key={JSON.stringify(cart)} items={cart}/>
       <Bill bill={bill}/>
     </div>
     <Action onClick={checkout}>Checkout <span>{money(bill.total)}<ArrowRight size={19}/></span></Action>
@@ -248,7 +267,16 @@ function App() {
   const [people, setPeople] = useLocal('people',2)
   const [saved, setSaved] = useLocal('saved',[])
   const [cart, setCart] = useLocal('cart',[])
-  const [panel, setPanel] = useState('')
+  const [shared,setShared]=useState(()=>sharedPlan(location.hash))
+  const [panel, setPanel] = useState(shared?'shared':'')
+  useEffect(()=>{
+    function receive() {
+      const incoming=sharedPlan(location.hash)
+      if(incoming){setShared(incoming);setPanel('shared')}
+    }
+    window.addEventListener('hashchange',receive)
+    return ()=>window.removeEventListener('hashchange',receive)
+  },[])
   const [query, search] = useState('')
   const [group, choose] = useState('All kits')
   const [filters, setFilters] = useState(defaults)
@@ -265,7 +293,11 @@ function App() {
   const catalogue = useRef(null)
   const editing = index !== -1
   function change(items) {setCart(items); newKey(keyForOrder())}
-  function show(name) {if (!pending) { fail(''); setPanel(name) }}
+  function show(name) {
+    if(pending)return
+    if(panel==='shared')history.replaceState(null,'',location.pathname+location.search)
+    fail('');setPanel(name)
+  }
   const close = () => show('')
   const toggle = id => setSaved(saved.includes(id) ? saved.filter(i => i !== id) : [...saved, id])
   function reset() {setFilters(defaults); search(''); choose('All kits'); setOnlySaved(false)}
@@ -335,7 +367,7 @@ function App() {
   if (filters.sort === 'Quickest first') filtered.sort((a,b) => a.time - b.time)
   const count = Object.keys(defaults).filter(k => filters[k] !== defaults[k]).length
   const panels = {
-    area: ['Delivery area'], help: ['How it works'], filters: ['Filters & sorting'], dish: [byId.get(item?.id)?.name, editing && 'cart'],
+    shared: ['Shared kits'], plan: ['Tadka AI'], list: ['Shopping list','cart'], cook: [byId.get(item?.id)?.name,'list'], area: ['Delivery area'], help: ['How it works'], filters: ['Filters & sorting'], dish: [byId.get(item?.id)?.name, editing && 'cart'],
     full: ['Cart limit'], cart: ['Your cart'], checkout: ['Checkout','cart'], orders: ['Your orders'], track: ['Order details','orders'],
     recipe: [byId.get(item?.id)?.name, 'track']
   }
@@ -361,7 +393,7 @@ function App() {
         <div className="intro">
           <h1>Cook fresh.<br/><em>Waste less.<svg viewBox="0 0 150 11" preserveAspectRatio="none" aria-hidden="true"><path d="M2 9Q65 -5 148 5Q77 2 2 9" /></svg></em></h1>
           <p>Choose your servings. Get the exact ingredients and masalas you need.</p>
-          <button className="dark" onClick={() => show('help')}><span><Play size={10} fill="currentColor"/></span>How it works</button>
+          <button className="dark plan-btn" onClick={() => show('plan')}><Sparkles size={18}/>Plan with AI</button>
         </div>
       </section>}
       <section className="catalogue" ref={catalogue}>
@@ -391,7 +423,11 @@ function App() {
       {panel === 'filters' && <Filters filters={filters} apply={f => {setFilters(f);close()}}/>}
       {panel === 'full' && <Empty icon={ShoppingBag} title="Your cart has 20 kits" body="Remove a kit to make room for another." label="View cart" action={() => show('cart')}/>}
       {panel === 'dish' && <Dish {...{item, editing, save, saved, toggle}}/>}
-      {panel === 'cart' && <Cart {...{cart, change, close}} edit={i => {editIndex(i); setItem(cart[i]); show('dish')}} checkout={() => show('checkout')}/>}
+      {panel === 'shared' && <Shared plan={shared} cart={cart} close={close} add={items=>{change([...cart,...items]);show('cart')}}/>}
+      {panel === 'plan' && <Planner {...{people,saved,cart}} add={items=>{change([...cart,...items]);show('cart')}}/>}
+      {panel === 'list' && <List cart={cart} edit={i=>{setItem(cart[i]);show('cook')}}/>}
+      {panel === 'cook' && <Dish {...{item,saved,toggle}} readOnly/>}
+      {panel === 'cart' && <Cart list={()=>show('list')} {...{cart, change, close}} edit={i => {editIndex(i); setItem(cart[i]); show('dish')}} checkout={() => show('checkout')}/>}
       {panel === 'checkout' && <Checkout {...{cart, area, setArea, place, pending, error}}/>}
       {panel === 'orders' && <Orders {...{orders, close, error}} go={track} retry={loadOrders}/>}
       {panel === 'track' && <Tracking order={current} {...{cancel, pending, error, confirmed}} recipe={kit => {setItem(kit); show('recipe')}}/>}

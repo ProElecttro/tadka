@@ -1,0 +1,71 @@
+.plan-btn svg,.dark svg{color:#ffd78c}
+.plan-btn{font-size:15px;height:44px}
+.studio,.measure{--forest:#135440;--mint:#e9f5eb}
+.studio h2{font-size:clamp(26px,6vw,32px);margin-top:9px}
+.studio p{font-size:16px}
+.studio .tiny{font-size:14px}
+.prompt,.measure,.clock{border-radius:18px;padding:18px;background:#fff5e7}
+.measure{margin:12px 0;padding:14px}
+.measure summary{font-size:15px;color:#91390e}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;color:#984119;text-transform:uppercase;letter-spacing:.1em;font-size:13px;font-weight:800}
+.studio textarea,.limits input,.limits select,.inputs select,.inputs label,.clock input{
+ width:100%;min-width:0;padding:11px;border-radius:12px;background:white;border:1px solid #e2dcd3;font:500 16px/1.4 DM,sans-serif;color:var(--ink)
+}
+.studio textarea{resize:vertical;margin:15px 0 8px;display:block}
+.studio textarea:focus,.inputs label:focus-within{outline:2px solid var(--orange)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips button{padding:8px 12px;border-radius:16px;background:white;border:1px solid #efcfb6;color:#683716;text-align:left;font-size:14px;font-weight:600}
+.chips button:hover{background:#ffeadb}
+.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0 26px}
+.limits label{font-weight:650;font-size:14px}
+.limits input,.limits select{margin-top:6px}
+.inputs{display:grid;grid-template-columns:minmax(0,1fr) 99px 44px;gap:7px;margin:12px 0}
+.inputs select,.limits select{appearance:none;padding-right:27px;text-overflow:ellipsis;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23332d24' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 8px center}
+.inputs label{display:flex;align-items:center;gap:3px;font-size:14px}
+.inputs input{min-width:0;border:0;padding:0;width:100%;outline:none}
+.inputs .dark{height:100%;border-radius:12px;padding:0}
+.stock .chips button,.using{font-size:14px;font-weight:650;color:var(--forest);background:var(--mint);border-color:#c9e1ca}
+.using{padding:8px;border-radius:9px;display:block;margin-top:7px}
+.ingredient small.using{display:block;text-align:left;font-size:13px;color:#135440;background:#e9f5eb}
+.pick{display:grid;grid-template-columns:85px 1fr;border:1px solid var(--line);padding:14px;gap:12px;border-radius:18px;margin-bottom:13px;align-items:center}
+.pick img{width:100%;aspect-ratio:1;border-radius:12px}
+.pick h3{font-size:20px}
+.pick small{display:flex;align-items:center;gap:5px;font-size:14px;color:#645d58;margin-top:6px;flex-wrap:wrap}
+.pick details{grid-column:1/-1;margin:0;padding-top:11px;border-top:1px solid var(--line)}
+.pick details .row{margin:7px 0}
+.pick summary{color:#a4390c}
+.secondary{border-radius:14px;min-height:46px;width:100%;background:#fff6eb;border:1px solid #f0cfae;color:#91390e;padding:7px;font-size:15px}
+.secondary:hover{background:#ffebd6}
+.studio+.action .primary{justify-content:center}
+.studio progress{width:100%;margin:16px 0;height:11px;accent-color:var(--forest)}
+.mini{display:flex;width:100%;justify-content:start;text-align:left;gap:11px;margin:12px 0}
+.mini img{width:56px;height:48px;border-radius:10px}
+.mini svg{margin-left:auto;color:var(--accent)}
+.studio p.instruction{font:650 24px/1.36 var(--display);color:var(--ink);margin:10px 0 24px}
+.studio .row .dark{flex-shrink:0;min-height:46px;font-size:15px}
+.clock{margin:22px 0;padding:14px}
+.clock .row{gap:5px}
+.clock input{width:72px}
+.clock b{font-size:23px;font-variant-numeric:tabular-nums}
+.clock p.tiny{margin:9px 0 0}
+@media(max-width:520px){
+ .plan-btn{height:38px;font-size:14px;padding:0 12px}
+ .prompt{padding:14px}
+ .pick{grid-template-columns:65px 1fr;padding:12px;gap:9px}
+ .pick h3{font-size:18px}
+ .pick .row{flex-wrap:wrap;gap:4px}
+ .limits{gap:12px}
+ .drawer .studio{padding:16px}
+}
+@media(max-width:365px){
+ .inputs{grid-template-columns:minmax(0,1fr) 81px 40px}
+ .clock .dark{padding:0 9px}
+ .clock>.row>svg{display:none}
+ .chips button{border-radius:12px}
+}
+.pick .split{grid-column:1/-1;margin:0;padding:9px 12px}
+.split>div{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.split>div+div{margin-top:6px}
+.sharemenu{display:grid;justify-items:center;gap:5px;margin:16px auto 10px}
+.sharemenu input{padding:10px;width:100%;border-radius:9px;border:1px solid var(--line);font:16px DM,sans-serif}
+.sharemenu small{font-size:13px;color:#5d574f}

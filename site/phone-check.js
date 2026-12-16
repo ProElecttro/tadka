@@ -15,7 +15,7 @@ try {
   assert.ok(await phone.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
   await tap('Add Kadhai Paneer')
   await tap('More people',dialog)
-  await dialog.getByText('Salt',{exact:true}).click()
+  await dialog.getByRole('checkbox',{name:/Salt/}).click()
   await tap('Add to cart')
   await tap('Checkout')
   await dialog.getByLabel('Full name').fill('Demo Test')

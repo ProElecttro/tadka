@@ -53,3 +53,14 @@ test('guests can order and manage only their own kits without a ChatGPT identity
   assert.equal((await api('kitchen',order.data,null,one)).data[0].status,'Packing ingredients')
   assert.equal((await api('orders',undefined,null,one)).data[0].status,'Packing ingredients')
 })
+
+test('server quotes only the missing amount, stores it and rejects invalid stock',async()=>{
+  const input={request:'4'.repeat(32),customer:{name:'Demo Cook',phone:'9000000000',street:'Demo Apartments',area:'Indiranagar'},cart:[{id:'pav',people:1,stock:{Butter:10}}],total:110}
+  assert.equal((await api('orders',{...input,total:109},'pantry')).code,400)
+  const {data,code}=await api('orders',input,'pantry')
+  assert.equal(code,201)
+  assert.equal(data.kits[0].ingredients.find(i=>i.name==='Butter').amount,5)
+  assert.equal((await api('kitchen',undefined,'pantry')).data[0].kits[0].home[0].amount,10)
+  input.cart[0].stock.Butter=-5
+  assert.equal((await api('orders',input,'pantry')).code,400)
+})
