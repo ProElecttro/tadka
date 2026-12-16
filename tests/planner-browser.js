@@ -63,11 +63,7 @@ try {
       await click(/Checkout/)
       await click(/Place demo order/)
       await dialog.getByText('Your kit order is in!').waitFor()
-      const tab=await page.context().newPage()
-      await tab.goto(host+'/kitchen')
-      await tab.getByText(/Customer supplies 8 g of Butter/).waitFor({timeout:4500})
-      await tab.getByText('7 g',{exact:true}).first().waitFor()
-      await tab.close()
+      await dialog.getByText('Test only.',{exact:false}).waitFor()
     }
     await click('Close')
     await click('Plan with AI')

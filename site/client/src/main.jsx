@@ -207,30 +207,41 @@ function Cart({cart, change, edit, checkout, close, list}) {
   </>
 }
 function Checkout({cart, area, setArea, place, pending, error}) {
+  const [config,receive]=useState(null)
+  const [unavailable,warn]=useState(false)
+  useEffect(()=>{request('config').then(receive).catch(()=>warn(true))},[])
+  const [method,setMethod]=useState('cod')
+  const test=config?.mode==='test'
+  if(!config)return <div className="pad">{unavailable?'Could not load checkout. Reopen the cart and try again.':'Checking store availability…'}</div>
   const bill = quote(cart)
   return <>
-    <form className="pad scroll" id="checkout" autoComplete="off" onSubmit={event => {event.preventDefault(); place(Object.fromEntries(new FormData(event.target)))}}>
-      <div className="notice">Use the sample details below. No payment or delivery will be made.</div>
+    <form className="pad scroll" id="checkout" autoComplete="off" onSubmit={event => {event.preventDefault(); place(Object.fromEntries(new FormData(event.target)),method,config.mode)}}>
+      <div className="notice">{test?'Test checkout. Use the sample details. No real charges or deliveries.':'Live order. Tadka will receive your address and phone number for fulfilment.'}</div>
       <h3>Delivery details</h3>
-      <label>Full name<input name="name" placeholder="Your name" required minLength={2} maxLength={70} defaultValue="Demo Cook"/></label>
-      <label>Mobile number<input name="phone" defaultValue="9000000000" type="tel" inputMode="numeric" placeholder="10-digit mobile number" required pattern="[6-9][0-9]{9}" maxLength={10} title="Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9"/></label>
-      <label>Flat, building and street<input name="street" defaultValue="Flat 201, Sample Apartments" required placeholder="Flat 201, 12th Main Road" minLength={6} maxLength={180}/></label>
+      <label>Full name<input name="name" placeholder="Your name" required minLength={2} maxLength={70} defaultValue={test?'Demo Cook':''}/></label>
+      <label>Mobile number<input name="phone" defaultValue={test?'9000000000':''} type="tel" inputMode="numeric" placeholder="10-digit mobile number" required pattern="[6-9][0-9]{9}" maxLength={10} title="Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9"/></label>
+      <label>Flat, building and street<input name="street" defaultValue={test?'Flat 201, Sample Apartments':''} required placeholder="Flat 201, 12th Main Road" minLength={6} maxLength={180}/></label>
       <label>Area in Bengaluru<select name="area" value={area} onChange={e => setArea(e.target.value)}>{Object.entries(areas).map(([name,pin]) => <option key={name} value={name}>{name} · {pin}</option>)}</select></label>
       <h3>Payment</h3>
-      <div className="payment"><Banknote/>Cash on delivery <CircleCheck size={18}/></div>
+      <div className="pay-options">
+        <label><input type="radio" name="payment" value="cod" checked={method==='cod'} onChange={()=>setMethod('cod')}/>Cash on delivery</label>
+        <label><input type="radio" name="payment" value="razorpay" disabled={!config.razorpay} checked={method==='razorpay'} onChange={()=>setMethod('razorpay')}/>
+          <span>UPI via Razorpay<small>{config.razorpay?(test?'Razorpay test checkout only':'Select UPI on the secure payment page'):'Waiting for merchant setup'}</small></span>
+        </label>
+      </div>
       <h3>Order summary</h3>
       {bill.kits.map((k,i) => <div className="row tiny" key={i}><span>{k.name} · {serving(k.people)}</span>{money(k.price)}</div>)}
       <Bill bill={bill}/>
     </form>
     {error && <div className="error" role="alert">{error}</div>}
-    <Action form="checkout" disabled={pending}>{pending ? 'Placing order…' : 'Place demo order'} <span>{money(bill.total)} <ArrowRight size={19}/></span></Action>
+    <Action form="checkout" disabled={pending}>{pending ? 'Placing order…' : method==='razorpay'?(test?'Test payment':'Pay online'):test?'Place demo order':'Place order'} <span>{money(bill.total)} <ArrowRight size={19}/></span></Action>
   </>
 }
 function Help() {
   return <div className="pad scroll help">
     {[[UsersRound, 'Choose a dish and headcount', 'Pick a kit for 1–8 people. Each kit in your cart can have a different serving size.'],
       [Package,'Check your ingredients','We portion the vegetables, spices, salt and cooking fat. Uncheck anything you already have to reduce the price. You provide water and cookware.'],
-      [Truck, 'Review your delivery','Each kit includes ₹15 for packing. Delivery is ₹29, or free from ₹499. Checkout is a demo for selected Bengaluru neighbourhoods. No physical orders are dispatched.'],
+      [Truck, 'Review your delivery','Each kit includes ₹15 for packing. Delivery is ₹29, or free from ₹499. Checkout shows whether the shop is taking real orders or testing.'],
       [ChefHat, 'Cook along','Open the Recipe tab for instructions scaled to your portions. You can also find your recipes in Orders.']].map(([Icon,title,body]) => <div key={title}><Icon/><div><h3>{title}</h3><p>{body}</p></div></div>)}
     <p className="tiny">Portions are estimates adapted from published recipes. See each kit for its source and ingredient weights. Photos illustrate the finished dishes.</p>
   </div>
@@ -238,26 +249,30 @@ function Help() {
 function Orders({orders, go, close, error, retry}) {
   if (error) return <Empty icon={ReceiptText} title="Couldn’t load orders" body={error} label="Try again" action={retry}/>
   if (!orders) return <p className="pad">Loading orders…</p>
-  if (!orders.length) return <Empty icon={ReceiptText} title="No orders yet" body="Place a demo order to see your kits and cooking instructions here." action={close}/>
+  if (!orders.length) return <Empty icon={ReceiptText} title="No orders yet" body="Place an order to see your kits and cooking instructions here." action={close}/>
   return <div className="scroll pad"><p className="tiny">Guest orders are available in the browser where you placed them.</p>
     {orders.map(order => <button className="order row" key={order.id} onClick={() => go(order)}>
-      <img src={picture(order.kits[0].id)} alt=""/><span><b>{order.kits.map(k => k.name).join(', ')}</b><small>{order.status} · {money(order.total)}</small><small>{new Date(order.created).toLocaleString('en-IN')}</small></span>
+      <img src={picture(order.kits[0].id)} alt=""/><span><b>{order.kits.map(k => k.name).join(', ')}</b><small>{order.mode==='test'?'Test · ':''}{order.status} · {money(order.total)}</small><small>{new Date(order.created).toLocaleString('en-IN')}</small></span>
       <ChevronRight size={18}/></button>)}</div>
 }
-function Tracking({order, recipe, cancel, pending, error, confirmed}) {
+function Tracking({order, recipe, cancel, pending, error, confirmed, payment}) {
   const [ask, setAsk] = useState(false)
   const stage = stages.indexOf(order.status)
   return <div className="scroll pad">
-    <div className="success"><PackageCheck size={38}/><h2>{confirmed && stage === 0 ? 'Your kit order is in!' : order.status}</h2><p>Demo order #{order.id}</p></div>
-    <div className="notice">Demo only. No money will be collected or kits dispatched.</div>
+    <div className="success"><PackageCheck size={38}/><h2>{confirmed && stage === 0 ? 'Your kit order is in!' : order.status}</h2><p>{order.mode==='test'?'Test order':'Order'} #{order.id}</p></div>
+    {order.mode==='test'&&<div className="notice">Test only. No money will be collected or kits dispatched.</div>}
+    {order.status==='Awaiting payment'&&<div className="payment-controls">
+      <p>We’ll confirm your order once Razorpay verifies payment. If you already paid, check the status before retrying.</p>
+      <button className="dark" disabled={pending} onClick={()=>payment(order,'pay')}>Continue to Razorpay · {money(order.total)}</button>
+      <button className="secondary" disabled={pending} onClick={()=>payment(order,'check')}>Check payment</button>
+    </div>}
     {stage >= 0 && <ol className="track">{stages.map((s,i) => <li key={s} className={i <= stage ? 'done' : ''}><span>{i <= stage && <Check size={13}/>}</span>{s}</li>)}</ol>}
-    {stage >= 0 && stage < 3 && <p><a className="link" target="_blank" rel="noopener" href="/kitchen">Open kitchen to update status</a></p>}
     <h3>Your kits & recipes</h3>
     {order.kits.map((kit,i) => <button className="order row" key={i} onClick={() => recipe(kit)}>
       <img src={picture(kit.id)} alt=""/><span><b>{kit.name}</b><small>{serving(kit.people)} · {money(kit.price)}</small><small>View cooking steps</small></span><ChevronRight size={18}/></button>)}
     <p>{order.customer.name} · {order.customer.phone}<br/>{order.customer.street}, {order.customer.area}, Bengaluru {order.customer.pin}</p>
-    <p>Cash on delivery</p><Bill bill={order}/>
-    {stage === 0 && <button className="link reset" disabled={pending} onClick={() => ask ? cancel(order.id) : setAsk(true)}>{ask ? 'Confirm cancellation' : 'Cancel order'}</button>}
+    <p>{order.payment.method==='cod'?'Cash on delivery':order.payment.paidAt?'Payment verified by Razorpay':'Razorpay · unpaid'}</p><Bill bill={order}/>
+    {stage === 0 && order.payment.method==='cod' && <button className="link reset" disabled={pending} onClick={() => ask ? cancel(order.id) : setAsk(true)}>{ask ? 'Confirm cancellation' : 'Cancel order'}</button>}
     {error && <p role="alert" className="error">{error}</p>}
   </div>
 }
@@ -283,6 +298,7 @@ function App() {
   const [onlySaved, setOnlySaved] = useState(false)
   const [item, setItem] = useState(null)
   const [index, editIndex] = useState(-1)
+  const [config, configure]=useState(null)
   const [orders, setOrders] = useState(null)
   const [current, setCurrent] = useState(null)
   const [confirmed, confirm] = useState(false)
@@ -312,14 +328,25 @@ function App() {
     show('cart')
   }
   function track(order, success = false) {setCurrent(order); confirm(success); show('track')}
-  async function place(customer) {
+  async function payment(order,action,quiet=false) {
+    if(!quiet){setPending(true);fail('')}
+    try{
+      const result=await request('payment',{id:order.id,action})
+      setCurrent(prev=>prev?.id===result.id?result:prev)
+      if(action==='pay'&&result.status==='Awaiting payment'&&result.payment.url)location.assign(result.payment.url)
+      if(action==='check'&&!quiet)fail(result.status==='Awaiting payment'?'Payment is still pending. Please check again shortly.':'')
+    }catch(e){if(!quiet)fail(e.message)}
+    finally{if(!quiet)setPending(false)}
+  }
+  async function place(customer,method,mode) {
     if (pending) return
     setPending(true); fail('')
     try {
-      const order = await request('orders',{cart, customer, total:quote(cart).total, request:requestKey})
+      const order = await request('orders',{cart, customer, method, mode, total:quote(cart).total, request:requestKey})
       setOrders([order,...(orders || [])])
       change([])
       track(order,true)
+      if(order.status==='Awaiting payment')await payment(order,'pay')
     } catch (err) {fail(err.message)} finally { setPending(false) }
   }
   async function cancel(id) {
@@ -335,17 +362,31 @@ function App() {
     request('orders').then(setOrders).catch(err => fail(err.message))
   }
   useEffect(() => {
-    request('orders').then(setOrders).catch(() => {})
+    request('config').then(configure).catch(()=>{})
+    const id=location.pathname.split('/pay/')[1]
+    if(id)history.replaceState(null,'','/')
+    request('orders').then(list=>{
+      setOrders(list)
+      if(!id)return
+      const order=list.find(o=>o.id===id)
+      if(!order){setPanel('orders');return}
+      track(order)
+      if(order.status==='Awaiting payment')payment(order,'check')
+    }).catch(()=>{})
   }, [])
   useEffect(() => {
     if (panel === 'orders') loadOrders()
     if (panel !== 'track') return
+    if(current.status==='Awaiting payment') {
+      const verify=setInterval(()=>{if(!document.hidden)payment(current,'check',true)},15000)
+      return ()=>clearInterval(verify)
+    }
     const poll = setInterval(() => request('orders').then(list => {
       const data = list.find(o => o.id === current.id)
       if (data) setCurrent(data)
     }).catch(() => fail('Could not refresh status. Reopen Orders to retry.')),5000)
     return () => clearInterval(poll)
-  },[panel])
+  },[panel,current?.status])
   useEffect(() => {
     function onKey(e) {
       if (e.key === '/' && !panel && e.target !== field.current) {e.preventDefault(); field.current.focus()}
@@ -412,7 +453,7 @@ function App() {
         </div> : <Empty icon={onlySaved ? Heart : Search} title={onlySaved && !saved.length ? 'No saved kits yet' : 'No matching kits'} body={onlySaved && !saved.length ? 'Tap the heart on a kit to save it here.' : 'Try another dish or clear your filters.'} action={reset} label="Show all kits"/>}
       </section>
     </main>
-    <footer className="container row"><Logo/><span><Leaf size={16}/>Vegetarian meal kits · Bengaluru demo</span><button className="link" onClick={()=>show('help')}>How it works</button><a className="link" href="/kitchen">Kitchen</a></footer>
+    <footer className="container row"><Logo/><span><Leaf size={16}/>Vegetarian meal kits · Bengaluru{config?.mode==='test'?' · Test mode':''}</span><button className="link" onClick={()=>show('help')}>How it works</button><a className="link" href="/admin">Admin</a></footer>
     {cart.length > 0 && <button className="mobilecart primary" onClick={() => show('cart')}><span><ShoppingBag size={18}/>{cart.length} {cart.length === 1 ? 'kit' : 'kits'} · {money(quote(cart).subtotal)}</span><span>View cart <ArrowRight size={17}/></span></button>}
     {panel && <Drawer key={panel} title={panels[panel][0]} back={panels[panel][1] && (() => show(panels[panel][1]))} close={close}>
       {panel === 'help' && <Help/>}
@@ -429,11 +470,11 @@ function App() {
       {panel === 'cart' && <Cart list={()=>show('list')} {...{cart, change, close}} edit={i => {editIndex(i); setItem(cart[i]); show('dish')}} checkout={() => show('checkout')}/>}
       {panel === 'checkout' && <Checkout {...{cart, area, setArea, place, pending, error}}/>}
       {panel === 'orders' && <Orders {...{orders, close, error}} go={track} retry={loadOrders}/>}
-      {panel === 'track' && <Tracking order={current} {...{cancel, pending, error, confirmed}} recipe={kit => {setItem(kit); show('recipe')}}/>}
+      {panel === 'track' && <Tracking order={current} {...{cancel, pending, error, confirmed, payment}} recipe={kit => {setItem(kit); show('recipe')}}/>}
       {panel === 'recipe' && <Dish {...{item, saved, toggle}} readOnly/>}
     </Drawer>}
   </>
 }
 
-const kitchen = location.pathname === '/kitchen'
+const kitchen = ['/kitchen','/admin'].includes(location.pathname)
 createRoot(document.getElementById('root')).render(kitchen ? <Kitchen/> : <App/>)

@@ -1,13 +1,25 @@
-# Tadka public demo
+# Tadka storefront and order desk
 
-Open [Tadka](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) to test ordering without a login. Use the sample checkout details and open [the kitchen](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/kitchen) in the same browser to simulate delivery. No money changes hands and no courier is contacted.
+[Storefront](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) · [Owner dashboard](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/admin)
 
-The Worker serves the React storefront and uses D1 for orders. Guests keep a random browser key in local storage. The API uses its SHA-256 digest to scope every order lookup and status change. Clearing browser storage removes guest access to previous orders. Existing authenticated records remain separate. The site stores submitted checkout details, so use fictional information.
+The published React app and Worker use D1. Test mode is the initial state. Earlier demo orders appear in Test. Guests use a random browser key and can access only their orders. The store owner signs in through Sites at /admin. The server requires the platform identity and the configured site owner's email for each admin operation. The old /kitchen address opens the same protected desk.
 
-Use Node 22.13 or newer. Run `npm ci`, `npm run build`, `npm test` and `npm run dev` for a loopback preview with a disposable SQLite database. In a second terminal run `npx playwright install chromium` and `node phone-check.js` to check mobile ordering and isolation between browsers. Only the compiled Worker is deployed. Generate new D1 migrations with `npm run db:generate` after schema changes.
+## Connect Razorpay
+
+1. Sign in at /admin with the account that owns the site. Open Settings and choose Test keys. Enter your Razorpay test key ID and secret. Save only in the trusted dashboard. Never post credentials in Git, chat or a support ticket.
+2. For automatic updates when a customer closes the browser, configure a webhook in the corresponding Razorpay mode. Select payment_link.paid, payment_link.expired and payment_link.cancelled. Copy the exact URL shown in Settings and enter the same independent webhook secret in both places. Save all fields together. Leaving the webhook field blank disables webhook verification for that mode.
+3. Use Verify and save to check API access. Check UPI availability in the merchant account. Run a test checkout with fictional details. Confirm the payment on the order desk before packing. The customer return page and Verify payment also check the gateway directly. A browser redirect alone never marks an order paid.
+4. Only after reviewing pricing, food fulfilment, service areas, support, refunds, data retention and abuse controls, connect live credentials separately, confirm the store mode and type GO LIVE. Connecting credentials does not switch modes. Returning to test mode stops new live orders. Existing payment links may still accept payments until cancelled or expired. Check all outstanding orders first.
+5. Use the Test and Live tabs to view each queue. Search by customer, phone, area or ID. Print the packing slip and progress each order manually. Only confirm COD delivery after collecting cash. Paid refunds and disputes must be handled in Razorpay. The totals on the desk are gross recorded collections and do not deduct refunds, fees or chargebacks. No courier is booked automatically.
+
+Razorpay [Standard Payment Links](https://razorpay.com/docs/api/payments/payment-links/create-standard/) support hosted checkout. Other enabled methods may appear alongside UPI. The Worker verifies the matching link, reference, INR amount and paid status through the [Payment Links API](https://razorpay.com/docs/api/payments/payment-links/). Webhooks require a [valid signature](https://razorpay.com/docs/webhooks/validate-test/). Replacing keys for an account with outstanding links can interrupt reconciliation. Keep the same merchant account.
+
+## Hosting and tests
+
+Set TADKA_OWNER_EMAIL and TADKA_KEY as secret runtime values. TADKA_KEY is 32 random bytes encoded as base64 and protects gateway credentials in D1 using AES-GCM. Never overwrite it without migrating the encrypted values. Store data includes checkout contact and address details. Customers can cancel a COD order until packing starts. Clearing browser storage loses guest history.
+
+Use Node 22.13 or newer. Run npm ci, npm run build, npm test and node phone-check.js. The phone check runs on loopback with an in-memory database, simulated site owner and mock Razorpay endpoint. No merchant transactions take place. The separate npm run dev preview runs anonymously on port 5186 and strips identity headers. Never host the preview as a public server. Generate schema migrations with npm run db:generate.
 
 ## Plan, shop and cook
 
-Open **Plan with AI** and try “Pav Bhaji for one, I have 10 g butter”. The kit supplies 5 g of the required 15 g. The planner ranks the existing eight kits locally and searches combinations that fit time, diner count and budget. No external AI key or prompt storage is required. Prices and remaining quantities are recalculated by the Worker. Review allergens and ingredient choices manually.
-
-Use **Copy menu link** to share the kit selection including pantry amounts, or **Shopping list & cooking** in the cart to shop without checking out. Cook mode uses browser speech synthesis if available. Keep the drawer open for the timer.
+Open Plan with AI and try “Pav Bhaji for one, I have 10 g butter”. The kit supplies 5 g of the required 15 g. Copy a menu link, combine shopping lists and use cook mode with optional voice and a timer. Verify ingredients and allergens manually.

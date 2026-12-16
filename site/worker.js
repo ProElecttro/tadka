@@ -1,3 +1,4 @@
+import {waiting,problem,first,modeInfo,configure,connections,processPayment,webhook} from './payments.js'
 import {areas, stages, quote} from './client/src/menu.js'
 
 const assets = WEB_ASSETS
@@ -5,7 +6,7 @@ function reply(value,status=200) {
   return Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 }
 function details(row) {
-  return {id:row.id,created:row.created,status:row.status,...JSON.parse(row.details)}
+  return {id:row.id,created:row.created,updated:row.updated,mode:row.mode,status:row.status,payment:JSON.parse(row.payment)||{method:"cod"},...JSON.parse(row.details)}
 }
 function checkout(input) {
   function field(name,min,max) {
@@ -31,59 +32,112 @@ async function orderOwner(request) {
   return 'guest:' + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,'0')).join('')
 }
 
-async function handle(request,db,url) {
-  // Both customer and kitchen views are limited to the current tester's orders.
-  const owner = await orderOwner(request)
-  if (!owner) return reply({error:'Refresh the demo to start a new guest session.'},401)
-  const path = url.pathname
-  const list = async () => {
-    const rows = await db.prepare('SELECT * FROM orders WHERE owner=? ORDER BY created DESC').bind(owner).all()
+function isOwner(request,env){
+  const email=request.headers.get('oai-authenticated-user-email')
+  return !!(request.headers.get('oai-authenticated-user-id') && email && env.TADKA_OWNER_EMAIL &&
+    email.toLowerCase()===env.TADKA_OWNER_EMAIL.toLowerCase())
+}
+async function dashboard(env,input) {
+  const db=env.DB
+  const config=await modeInfo(db)
+  const mode=['test','live'].includes(input.mode)?input.mode:config.mode
+  const where=['mode=?'],args=[mode]
+  if(input.status){where.push('status=?');args.push(String(input.status))}
+  const q=String(input.q||'').toLowerCase().trim().slice(0,80)
+  if(q) {
+    where.push("instr(lower(id || ' ' || json_extract(details,'$.customer.name') || ' ' || json_extract(details,'$.customer.phone') || ' ' || json_extract(details,'$.customer.area')),?)>0")
+    args.push(q)
+  }
+  const match=where.join(' AND ')
+  const offset=Number.isSafeInteger(input.offset)&&input.offset>=0?input.offset:0
+  const [summary,count,list]=await db.batch([
+    db.prepare("SELECT status, count(*) AS n, sum(CASE WHEN json_extract(payment,'$.paidAt') IS NOT NULL OR (status='Delivered' AND coalesce(json_extract(payment,'$.method'),'cod')='cod') THEN json_extract(details,'$.total') ELSE 0 END) AS collected FROM orders WHERE mode=? GROUP BY status").bind(mode),
+    db.prepare('SELECT count(*) AS n FROM orders WHERE '+match).bind(...args),
+    db.prepare('SELECT * FROM orders WHERE '+match+' ORDER BY created DESC,id DESC LIMIT 25 OFFSET ?').bind(...args,offset)
+  ])
+  return reply({config,connections:await connections(env),mode,summary:summary.results,count:count.results[0].n,orders:list.results.map(details)})
+}
+async function handle(request,env,url) {
+  const db=env.DB,path=url.pathname
+  if(request.method==='POST' && /^\/api\/razorpay\/(test|live)$/.test(path)){
+    await webhook(request,env,path.split('/').pop())
+    return reply({ok:true})
+  }
+  if(path==='/api/config' && request.method==='GET')return reply(await modeInfo(db))
+  const admin=path.startsWith('/api/admin/')
+  if(admin&&!isOwner(request,env))return reply({error:'Sign in with the site owner account.'},request.headers.has('oai-authenticated-user-id')?403:401)
+  const owner=await orderOwner(request)
+  if(!owner)return reply({error:'Refresh to start a guest session.'},401)
+  const list=async()=>{
+    const rows=await db.prepare('SELECT * FROM orders WHERE owner=? ORDER BY created DESC').bind(owner).all()
     return reply(rows.results.map(details))
   }
-  if (request.method === 'GET' && ['/api/orders','/api/kitchen'].includes(path)) return list()
-  if (request.method !== 'POST' || !request.headers.get('content-type')?.startsWith('application/json') ||
-      request.headers.get('sec-fetch-site') === 'cross-site') return reply({error:'Invalid request.'},403)
-  const raw = await request.text()
-  if (raw.length > 32768) return reply({error:'Order too large.'},413)
+  if(request.method==='GET'&&path==='/api/orders')return list()
+  if(request.method!=='POST'||!request.headers.get('content-type')?.startsWith('application/json')||
+    (request.headers.has('origin')&&request.headers.get('origin')!==url.origin)||
+    request.headers.get('sec-fetch-site')==='cross-site')return reply({error:'Invalid request.'},403)
+  const raw=await request.text()
+  if(raw.length>32768)return reply({error:'Request too large.'},413)
   let input
-  try {input=JSON.parse(raw)} catch {return reply({error:'Invalid request.'},400)}
-  if (path === '/api/orders') {
-    if (typeof input?.request !== 'string' || !/^[a-f0-9]{32}$/.test(input.request)) return reply({error:'Invalid order key.'},400)
+  try {input=JSON.parse(raw)}catch{return reply({error:'Invalid request.'},400)}
+  if(!input||typeof input!=='object')problem('Invalid request.')
+  if(path==='/api/admin/list')return dashboard(env,input)
+  if(path==='/api/admin/settings')return reply(await configure(env,input))
+  if(path==='/api/orders'){
+    if(typeof input.request!=='string'||!/^[a-f0-9]{32}$/.test(input.request))problem('Invalid order key.')
+    const {mode,razorpay}=await modeInfo(db)
+    if((input.mode??'test')!==mode)problem('The store mode changed. Refresh and review checkout.',409)
+    const method=input.method??'cod'
+    if(!['cod','razorpay'].includes(method)||method==='razorpay'&&!razorpay)problem('This payment option is unavailable.')
     let order
-    try { order=checkout(input) } catch (err) {
-      return reply({error:err instanceof TypeError ? 'Check your order.' : err.message},400)
-    }
-    const id = crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase()
-    const [,record] = await db.batch([
-      db.prepare('INSERT INTO orders (id,owner,request,created,status,details) VALUES (?,?,?,?,?,?) ON CONFLICT(owner,request) DO NOTHING')
-        .bind(id,owner,input.request,Date.now(),stages[0],JSON.stringify(order)),
+    try {order=checkout(input)}catch(err){problem(err instanceof TypeError?'Check your order.':err.message)}
+    const id=crypto.randomUUID().replaceAll('-','').slice(0,16).toUpperCase()
+    const status=method==='cod'?stages[0]:waiting
+    const [,record]=await db.batch([
+      db.prepare("INSERT INTO orders (id,owner,request,created,status,details,mode,payment) SELECT ?,?,?,?,?,?,?,? WHERE coalesce((SELECT value FROM settings WHERE name='mode'),'test')=? ON CONFLICT(owner,request) DO NOTHING")
+        .bind(id,owner,input.request,Date.now(),status,JSON.stringify(order),mode,JSON.stringify({method}),mode),
       db.prepare('SELECT * FROM orders WHERE owner=? AND request=?').bind(owner,input.request)
     ])
-    return reply(details(record.results[0]),201)
+    const row=record.results[0]
+    if(!row||row.mode!==mode||row.details!==JSON.stringify(order)||JSON.parse(row.payment)?.method!==method)problem('Order changed. Review your order history before retrying.',409)
+    return reply(details(row),201)
   }
-  if (!['/api/cancel','/api/kitchen'].includes(path)) return reply({error:'Unknown route.'},404)
-  const cancel = path === '/api/cancel'
-  const idx = cancel ? 0 : stages.indexOf(input?.status)
-  if (idx<0 || idx>=stages.length-1 || typeof input?.id !== 'string') return reply({error:'Invalid status.'},400)
-  const result = await db.prepare('UPDATE orders SET status=? WHERE id=? AND owner=? AND status=?')
-    .bind(cancel?'Cancelled':stages[idx+1],input.id,owner,stages[idx]).run()
-  if (!result.meta.changes) return reply({error:'Order unavailable or already updated. Refresh and try again.'},409)
-  return list()
+  if(!['/api/cancel','/api/payment','/api/admin/payment','/api/admin/update'].includes(path))problem('Unknown route.',404)
+  if(typeof input.id!=='string')problem('Invalid order.')
+  const row=await first(db,'SELECT * FROM orders WHERE id=?',input.id)
+  if(!row||(!admin&&row.owner!==owner))problem('Order not available.',404)
+  const order=details(row)
+  if(path.endsWith('/payment')){
+    if(order.payment.method!=='razorpay')problem('Not an online order.')
+    const action=admin?(input.action==='void'?'void':'check'):(input.action==='pay'?'pay':'check')
+    return reply(details(await processPayment(env,row,action,url.origin)))
+  }
+  const cancel=!admin||input.action==='cancel'
+  const idx=stages.indexOf(row.status)
+  if((admin&&input.status!==row.status)||idx<0||idx>=stages.length-1||
+     (cancel&&(idx!==0||order.payment.method!=='cod'))||
+     (!cancel&&(input.action!=='advance'||(order.payment.method==='razorpay'&&!order.payment.paidAt))))problem('Order cannot be changed. Refresh and try again.',409)
+  const next=cancel?'Cancelled':stages[idx+1]
+  const result=await db.prepare('UPDATE orders SET status=?, updated=? WHERE id=? AND owner=? AND status=?')
+    .bind(next,Date.now(),row.id,row.owner,row.status).run()
+  if(!result.meta.changes)problem('Order already updated. Refresh and try again.',409)
+  return admin?reply({status:next}):list()
 }
 
 export default {
   async fetch(request,env) {
-    const url = new URL(request.url)
-    if (url.pathname.startsWith('/api/')) {
-      try {return await handle(request,env.DB,url)}
-      catch {return reply({error:'Could not load order data. Please retry.'},500)}
+    const url=new URL(request.url)
+    if(url.pathname.startsWith('/api/')){
+      try{return await handle(request,env,url)}
+      catch(err){return err.httpStatus?reply({error:err.message},err.httpStatus):reply({error:'Unable to process this request. Please retry.'},500)}
     }
-    const path = ['/','/kitchen'].includes(url.pathname) ? '/index.html' : url.pathname
-    const asset = assets[path]
-    if (!asset) return new Response('Not found',{status:404})
-    const [type,body] = asset
-    return new Response(request.method==='HEAD' ? null : Uint8Array.from(atob(body),c=>c.charCodeAt(0)),{
-      headers:{'Content-Type':type,'Cache-Control':path==='/index.html'?'private, no-cache':'private, max-age=3600','X-Content-Type-Options':'nosniff'}
+    const path=['/','/kitchen','/admin'].includes(url.pathname)||/^\/pay\/[A-F0-9]{16}$/.test(url.pathname)?'/index.html':url.pathname
+    const asset=assets[path]
+    if(!asset)return new Response('Not found',{status:404})
+    const [type,body]=asset
+    return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(body),c=>c.charCodeAt(0)),{
+      headers:{'Content-Type':type,'Cache-Control':path==='/index.html'?'private, no-cache':'private, max-age=3600','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+        ...(url.pathname==='/admin'||url.pathname==='/kitchen'?{'Content-Security-Policy':"frame-ancestors 'none'; default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'"}:{})}
     })
   }
 }

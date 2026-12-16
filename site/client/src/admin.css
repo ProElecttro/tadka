@@ -1,0 +1,66 @@
+body:has(.admin),body:has(.gate){background:#f7f6f2}
+.gate{max-width:410px;margin:12vh auto;padding:28px;display:grid;gap:20px;text-align:center;justify-items:center}
+.gate .dark,.admin a{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.admin{max-width:1200px;width:94%;margin:auto;padding-bottom:40px;overflow-wrap:anywhere}
+.admin .bar,.admin .mode,.admin .commands,.find{display:flex;align-items:center;gap:12px}
+.admin .bar{padding:18px 0;flex-wrap:wrap}
+.admin .mode,.receipt span{border-radius:12px;background:#e1f2e4;color:#195f3b;padding:6px 9px;font-size:14px;text-transform:capitalize}
+.admin .mode{margin-right:auto}
+.admin section{background:white;border-radius:20px;border:1px solid #e9e4db;padding:22px}
+.admin .notice{margin:8px 0 16px}
+.admin .heading{margin:14px 0}
+.admin .tabs button{padding:10px 19px}
+.metrics,.board,.admin-config{display:grid;gap:16px;align-items:start}
+.metrics{grid-template-columns:repeat(4,1fr);margin:18px 0;color:#575249}
+.metrics h2{color:#24221f;margin-top:8px}
+.metrics section:first-child{background:#143f31;color:#ddf0dc}
+.metrics section:first-child h2{color:white}
+.board,.admin-config{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.board>section{max-height:85vh;overflow:auto}
+.find{margin-bottom:16px}
+.find input{margin:0}
+.admin select,.admin-config input{padding:10px;border-radius:12px;border:1px solid var(--line);background:white;max-width:100%;font-size:16px;color:var(--ink)}
+.admin-config input{width:100%;margin:6px auto 15px}
+.admin-config h3,.admin-config form{margin-top:20px}
+.admin-config p{margin:14px 0}
+.admin-config code{display:block;background:#f6f4f1;padding:12px;font-size:14px}
+.admin .receipt{display:block;width:100%;text-align:left;font-size:14px;font-weight:500;padding:16px 12px;border-radius:14px;margin:10px auto}
+.receipt b,.receipt strong{font-size:17px}
+.receipt p{margin:5px 0}
+.receipt span{display:inline-block;margin:5px 6px 0 0}
+.receipt[aria-pressed=true]{background:#fff6ec;box-shadow:inset 0 0 0 1px #f39a65}
+.receipt:hover{background:#fff7f0}
+.admin .ticket p{margin:6px 0 14px;font-size:15px}
+.admin .ticket .row{flex-wrap:wrap}
+.summarybox{background:#f6f6f2;padding:15px;border-radius:15px;margin-bottom:20px}
+.ticket .summarybox p{margin:4px 0 0}
+.admin .ticket .packing{border:none;padding:0;margin-top:18px;box-shadow:none}
+.admin .commands{flex-wrap:wrap}
+.admin .dark{font-size:15px}
+.pay-options{display:grid;gap:10px}
+.pay-options label{display:flex;gap:10px;align-items:center;font-size:16px;padding:13px 12px;border-radius:13px;margin:0;border:1px solid var(--line)}
+.pay-options input{width:18px;height:18px;margin:0;accent-color:var(--orange)}
+.pay-options label:has(:checked){border-color:var(--orange);background:#fff6ef}
+.pay-options small{display:block;font-size:14px;font-weight:450;color:#615d57}
+.pay-options label:has(:disabled){background:#f4f4f0;color:#68655d}
+.payment-controls{display:grid;gap:12px;margin:18px 0}
+@media(max-width:800px){
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:14px}
+ .metrics h2{font-size:24px}
+ .admin section{padding:14px}
+ .board,.admin-config{grid-template-columns:minmax(0,1fr)}
+ .board>section{max-height:58vh}
+ .admin .mode{order:5}
+ .admin .brand{margin-right:auto}
+ .admin .bar{gap:8px}
+ .admin .dark{padding:0 12px;height:40px}
+ .admin select{max-width:65%}
+ .admin .ticket h3{font-size:18px}
+}
+@media print{
+ .admin .bar,.admin .heading,.metrics,.board>section,.admin .commands,.admin .icon,.admin .notice{display:none}
+ .admin .board{display:block}
+ .admin section{border:none;padding:0}
+ .admin .pack-line{break-inside:avoid}
+}
+.admin .tabs button{flex:none;white-space:nowrap}

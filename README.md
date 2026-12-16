@@ -6,6 +6,10 @@ Cooking Kadhai Paneer for two? Tadka portions 160 g of paneer and 8 g of kadhai 
 
 ![Tadka desktop menu with serving controls and four Indian dishes](docs/storefront.png)
 
+## Orders and payments
+
+[Open the owner dashboard](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/admin) and sign in with the site owner account to view orders from every customer. The public storefront defaults to test checkout. The hosted version supports Razorpay online payments including UPI and manual cash collection. [Merchant setup, security and operating instructions](site/README.md) cover keys, payment verification, the explicit live switch and order management.
+
 ## Plan tonight’s meal
 
 Open **Plan with AI**. Try “Pav Bhaji for one, I have 10 g butter” or “3 meals for two under ₹500”. The first gives you 5 g of butter to buy, with 10 g supplied from home. The second checks distinct combinations against a total that includes packing and delivery.
@@ -35,9 +39,9 @@ Run `node tests/planner-browser.js` from the repository root with the [hosted pr
 | Version | Storefront and backend | Order access |
 | --- | --- | --- |
 | [Local app](client/) | React, Vite, Node.js and SQLite | Guest browser and a private kitchen link |
-| [Hosted app](site/) | React, Cloudflare Worker and D1 on ChatGPT Sites | Guest checkout and kitchen in the same browser |
+| [Hosted app](site/) | React, Cloudflare Worker and D1 on ChatGPT Sites | Guest checkout and owner-only admin dashboard |
 
-Both versions simulate cash on delivery. Use sample checkout details. No payments, courier bookings or outbound messages are sent.
+The local SQLite version simulates cash on delivery. The hosted Worker is the deployment target for payments and the dashboard. Use sample details in test mode. Delivery is manually managed.
 
 ## Start locally
 
@@ -52,14 +56,14 @@ Open [Tadka](http://localhost:5173). To serve a production build locally, use `n
 
 For a physical phone on a trusted Wi-Fi network, build the app and use `HOST=0.0.0.0 PORT=5174 npm start`. Visit the computer’s LAN IP on port 5174. This exposes a local HTTP demo to other devices on that network. Use sample data only and keep the kitchen link on your computer.
 
-## Try an order
+## Try a local order
 
 1. Set the menu to two people. Open Kadhai Paneer and increase it to three. Paneer goes from 160 g to 240 g. All other ingredients, including 8 g to 12 g of kadhai masala, scale with it.
 2. Uncheck salt if it is already in the cupboard. The three-person kit falls from ₹300 to ₹297. The recipe still tells you to season the dish. An unchecked item is supplied at home.
 3. Add the kit to your cart. Other kits can use different serving sizes. Checkout accepts a sample name, a ten-digit Indian mobile number and a street in one of five demo Bengaluru areas. Choose **Place demo order**.
 4. The receipt icon opens order history for this browser. Open an order to see its status or cooking steps. Customers can cancel until packing starts.
 
-## Kitchen
+## Local kitchen
 
 With the server running, run `npm run kitchen` in another terminal in this folder. Open the printed private link in a **new tab**. Generating a new link revokes the old one. Anyone with the current link can view the demo addresses and update orders. The website removes the key from the address bar and keeps it in tab session storage. If you set a custom port or database, use the same settings in both terminals.
 
@@ -93,6 +97,4 @@ Open [Tadka](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/) or sca
 
 [![Scan to open Tadka on your phone](tadka-phone.png)](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/)
 
-Open [the kitchen](https://tadka-meal-kits-9d28.sprightlymango64.chatgpt.site/kitchen) in another tab of the **same browser** to update your test order. Return to the order screen to see the new status. Each guest browser has its own order history. Clearing site storage removes access to that browser’s guest orders.
-
-The hosted project lives in [site/](site/) and uses its own D1 database. Changes to the local app in `client/` do not automatically publish.
+The hosted app lives in [site/](site/). The former kitchen URL now requires owner access. Guest orders are scoped to the browser that placed them. Clearing site storage removes guest access. Only the hosted app has Razorpay and live mode. The separate local demonstration uses its own database.
